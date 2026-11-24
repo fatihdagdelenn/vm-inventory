@@ -303,6 +303,7 @@ const I18N = {
     'lc.rowsRead': 'releases read', 'lc.ovDeleteConfirm': 'Delete this exception?', 'pl.saved': 'Saved',
     'vm.cellFilterTip': 'Filter by this value · Shift: exclude', 'vm.colResize': 'Drag: width · Double-click: auto',
     'vm.colResetWidths': 'Reset column widths',
+    'vm.density': 'Row height', 'vm.densityCompact': 'Compact', 'vm.densityComfortable': 'Comfortable',
     'vm.filterByHost': 'Filter by this host', 'vm.filterByCluster': 'Filter by this cluster',
     'vm.filterByPool': 'Filter by this pool', 'vm.filterByFolder': 'Filter by this folder',
     'vm.filterByVlan': 'Filter by this VLAN', 'vm.hiddenMark': 'hidden',

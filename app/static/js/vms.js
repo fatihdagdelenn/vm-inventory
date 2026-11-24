@@ -50,6 +50,40 @@ const VMs = {
            '<div style="width:' + pct + '%"></div></div>';
   },
 
+  /** Value + usage bar (+ optional extra) on ONE line, so every row keeps
+   *  the same height; the value column is fixed-width so bars line up. */
+  valBar(value, bar, extra = '') {
+    return '<div class="vb"><span class="vb-v">' + value + '</span>' + bar + extra + '</div>';
+  },
+
+  /** Tags as small chips after the VM name (same line); more than two are
+   *  folded into "+N" with all names in the tooltip. */
+  tagChips(tags) {
+    if (!tags || !tags.length) return '';
+    const shown = tags.slice(0, 2).map(tg =>
+      '<span class="vm-tag">' + App.esc(tg.name) + '</span>').join('');
+    const rest = tags.length > 2
+      ? '<span class="cell-more" title="' + App.esc(tags.map(tg => tg.name).join('\n')) + '">+' + (tags.length - 2) + '</span>'
+      : '';
+    return '<span class="vm-tags">' + shown + rest + '</span>';
+  },
+
+  /* ---------- Row density (phase 175) ---------- */
+  DENSITY_KEY: 'vmDensity',
+  density() {
+    try { return localStorage.getItem(this.DENSITY_KEY) === 'comfortable' ? 'comfortable' : 'compact'; }
+    catch (e) { return 'compact'; }
+  },
+  setDensity(d) {
+    try { localStorage.setItem(this.DENSITY_KEY, d); } catch (e) { /* ignore */ }
+    VMs.applyDensity();
+    VMs.buildColChooser();
+  },
+  applyDensity() {
+    const table = document.getElementById('vmTable');
+    if (table) table.classList.toggle('vm-comfortable', VMs.density() === 'comfortable');
+  },
+
   async load() {
     VMs.syncUrl();          // sorguyu adres çubuğuna yaz (paylaşılabilir link)
     VMs.renderActiveFilters();
@@ -92,32 +126,28 @@ const VMs = {
           ? '<i class="bi bi-cloud text-primary" title="vCenter"></i>'
           : '<i class="bi bi-box text-warning" title="Proxmox"></i>';
         return '<tr class="vm-row" data-id="' + v.id + '" onclick="VMs.detail(' + v.id + ')">' +
-          '<td data-col="name">' + pIcon + ' <strong>' + App.esc(v.name) + '</strong>' +
-            (v.tags.length ? '<br><small>' + v.tags.map(tg =>
-              '<span class="badge text-bg-light border me-1">' + App.esc(tg.name) + '</span>').join('') + '</small>' : '') + '</td>' +
+          '<td data-col="name">' + pIcon + ' <strong>' + App.esc(v.name) + '</strong>' + VMs.tagChips(v.tags) + '</td>' +
           '<td data-col="vmid" class="small text-muted text-nowrap">' + App.esc(v.vmid || '—') + '</td>' +
-          '<td data-col="ip" class="text-nowrap small">' + App.ipHtml(v) + '</td>' +
+          '<td data-col="ip" class="text-nowrap small">' + App.ipHtml(v, ', ', 1) + '</td>' +
           '<td data-col="guest_os" class="small"' + VMs.ff('os', v.guest_os && '=' + v.guest_os) + '>' + App.esc(v.guest_os || '—') + '</td>' +
           '<td data-col="kernel" class="small text-muted text-nowrap"' + VMs.ff('kernel', v.kernel && '=' + v.kernel) + '>' + App.esc(v.kernel || '—') + '</td>' +
           '<td data-col="support"' + VMs.ff('destek', v.support_status || 'unknown') + '>' + App.supportBadge(v) + '</td>' +
           '<td data-col="vuln" class="text-nowrap"' + VMs.vulnFilter(v) + '>' + App.vulnCell(v) + '</td>' +
           '<td data-col="platform" class="small text-nowrap"' + VMs.ff('type', v.platform_type) + '>' + VMs.platformCell(v.platform_type) + '</td>' +
           '<td data-col="agent" class="text-nowrap"' + VMs.ff('agent', v.agent_state) + '>' + VMs.agentCell(v.agent_state) + '</td>' +
-          '<td data-col="cpu"' + VMs.ff('cpu', v.cpu_count) + '>' + (v.cpu_count || '—') + VMs.usageMini(v.cpu_usage_pct) + '</td>' +
-          '<td data-col="ram"' + VMs.ff('ram', v.ram_mb && VMs.ramGb(v.ram_mb)) + '>' + App.fmtRam(v.ram_mb) +
-            VMs.usageMini(v.ram_mb ? 100 * (v.ram_usage_mb || 0) / v.ram_mb : null,
-                          v.ram_usage_mb) + '</td>' +
-          '<td data-col="disk"><div class="disk-cell">' +
-            '<div class="disk-cell-top">' +
-              '<span>' + App.fmtGb(v.disk_total_gb) + '</span>' +
-              ((v.disks && v.disks.length > 1)
-                ? '<span class="disk-count-badge" title="' +
-                  t('vm.multiDisk', 'Bu VM\'de birden fazla disk var — ayrıntı için tıklayın') +
-                  '">' + v.disks.length + ' <i class="bi bi-hdd-stack"></i></span>' : '') +
-            '</div>' +
-            VMs.usageMini(v.disk_total_gb ? 100 * (v.disk_used_gb || 0) / v.disk_total_gb : null,
-                          null, v.disk_used_gb) +
-          '</div></td>' +
+          '<td data-col="cpu"' + VMs.ff('cpu', v.cpu_count) + '>' +
+            VMs.valBar(v.cpu_count || '—', VMs.usageMini(v.cpu_usage_pct)) + '</td>' +
+          '<td data-col="ram"' + VMs.ff('ram', v.ram_mb && VMs.ramGb(v.ram_mb)) + '>' +
+            VMs.valBar(App.fmtRam(v.ram_mb),
+                       VMs.usageMini(v.ram_mb ? 100 * (v.ram_usage_mb || 0) / v.ram_mb : null, v.ram_usage_mb)) + '</td>' +
+          '<td data-col="disk">' +
+            VMs.valBar(App.fmtGb(v.disk_total_gb),
+                       VMs.usageMini(v.disk_total_gb ? 100 * (v.disk_used_gb || 0) / v.disk_total_gb : null,
+                                     null, v.disk_used_gb),
+                       (v.disks && v.disks.length > 1)
+                         ? '<span class="disk-count-badge" title="' +
+                           t('vm.multiDisk', 'Bu VM\'de birden fazla disk var — ayrıntı için tıklayın') +
+                           '">' + v.disks.length + ' <i class="bi bi-hdd-stack"></i></span>' : '') + '</td>' +
           '<td data-col="host" class="small"' + VMs.ff('host', v.host) + '>' + App.esc(v.host || '—') + '</td>' +
           '<td data-col="cluster" class="small"' + VMs.ff('cluster', v.cluster && '=' + v.cluster) + '>' + App.esc(v.cluster || '—') + '</td>' +
           '<td data-col="pool" class="small"' + VMs.ff('pool', v.pool) + '>' + App.esc(v.pool || '—') + '</td>' +
@@ -872,7 +902,17 @@ const VMs = {
     const box = document.getElementById('colChooser');
     if (!box) return;
     const hidden = this.hiddenCols();
-    box.innerHTML = this.allCols().map(c =>
+    const dens = this.density();
+    const dBtn = (id, icon, label) =>
+      '<button type="button" class="btn btn-sm ' + (dens === id ? 'btn-primary' : 'btn-outline-secondary') +
+      '" onclick="VMs.setDensity(\'' + id + '\')"><i class="bi ' + icon + '"></i> ' + label + '</button>';
+    box.innerHTML =
+      '<div class="small text-muted mb-1">' + t('vm.density', 'Satır yüksekliği') + '</div>' +
+      '<div class="btn-group w-100 mb-2 vm-density">' +
+        dBtn('compact', 'bi-list', t('vm.densityCompact', 'Sıkı')) +
+        dBtn('comfortable', 'bi-view-list', t('vm.densityComfortable', 'Rahat')) +
+      '</div><div class="dropdown-divider"></div>' +
+      this.allCols().map(c =>
       '<div class="form-check">' +
         '<input class="form-check-input" type="checkbox" id="col_' + c.id + '" ' +
           (hidden.has(c.id) ? '' : 'checked') + ' onchange="VMs.toggleCol(\'' + c.id + '\', this.checked)">' +
@@ -1180,6 +1220,7 @@ const VMs = {
   });
   VMs.markSortHeader();   // açılışta aktif sıralama sütununu işaretle (varsayılan: name asc)
 
+  VMs.applyDensity();
   VMs.buildColChooser();
   VMs.applyCols();
   VMs.fitScroll();

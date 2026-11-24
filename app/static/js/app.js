@@ -347,11 +347,17 @@ const App = {
       '<i class="bi bi-box-arrow-up-right"></i></a>';
   },
 
-  ipHtml(v, sep = '<br>') {
+  /** IP list of a VM. `max` > 0 shows only the first `max` addresses and a
+   *  muted "+N" whose tooltip lists all of them (one-line table cells). */
+  ipHtml(v, sep = '<br>', max = 0) {
     const plat = v.ip_addresses || '';
     const src = plat || v.ip_manual || '';
-    const list = src.split(',').map(s => s.trim()).filter(Boolean).map(App.esc).join(sep);
+    const all = src.split(',').map(s => s.trim()).filter(Boolean);
+    let list = all.slice(0, max > 0 ? max : all.length).map(App.esc).join(sep);
     if (!list) return '—';
+    if (max > 0 && all.length > max) {
+      list += ' <span class="cell-more" title="' + App.esc(all.join('\n')) + '">+' + (all.length - max) + '</span>';
+    }
     if (plat) return list;
     return list + ' <span class="badge bg-warning-subtle text-warning-emphasis border ip-manual-badge" title="' +
       App.esc(t('vm.ipManualTip', 'Elle girildi — agent bildirmiyor')) + '">' +

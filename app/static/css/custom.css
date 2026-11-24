@@ -521,25 +521,39 @@ html.theme-dark .sp-unk  { color: #9fb0c6; }
 .vm-scroll #vmTable td { white-space: nowrap; }
 .vm-scroll #vmTable thead th {
   position: sticky; top: 0; z-index: 3;
-  background: #fafbfd; box-shadow: inset 0 -2px 0 var(--border);
+  background: #fafbfd; box-shadow: none;   /* separate borders: the 2px bottom border sticks itself */
 }
 html.theme-dark .vm-scroll #vmTable thead th { background: #151f32; }
+/* Phase 175: one consistent grid. `separate` borders stay attached to sticky
+   cells (with `collapse` a sticky cell's border scrolls away, which is why
+   only the name column used to have a line). Every column gets the same
+   faint divider; the sticky name column's edge is a little stronger. */
+#vmTable {
+  --vm-vline: #edf0f5; --vm-edge: var(--border);
+  border-collapse: separate; border-spacing: 0;
+}
+html.theme-dark #vmTable { --vm-vline: rgba(148,163,184,.08); --vm-edge: rgba(148,163,184,.2); }
+#vmTable > :not(caption) > * > * { padding: .34rem .6rem; border-right: 1px solid var(--vm-vline); }
+#vmTable > thead > tr > th { padding-top: .5rem; padding-bottom: .5rem; }
+#vmTable.vm-comfortable > tbody > tr > td { padding-top: .62rem; padding-bottom: .62rem; }
+#vmTable > :not(caption) > * > *:last-child { border-right: 0; }
 .vm-scroll #vmTable [data-col="name"] {
   position: sticky; left: 0; z-index: 2; background-color: var(--panel);
-  box-shadow: inset -1px 0 0 var(--border);
+  border-right-color: var(--vm-edge);
 }
 .vm-scroll #vmTable thead th[data-col="name"] { z-index: 4; }
 html.theme-dark .vm-scroll #vmTable tbody [data-col="name"] { background-color: #151f32; }
-.vm-scroll #vmTable tbody tr:hover > [data-col="name"] { box-shadow: inset -1px 0 0 var(--border), inset 0 0 0 9999px var(--bs-table-hover-bg); }
 /* Handle stays INSIDE its header: the next (sticky) header is painted on top
    of anything that sticks out, so an overhanging handle would not get the drag. */
 #vmTable thead th .col-resizer {
   position: absolute; top: 0; right: 0; width: 8px; height: 100%;
   cursor: col-resize; z-index: 5; touch-action: none;
 }
+/* The column divider is drawn by the cell border now; the handle only
+   lights up on hover / drag (full height, on top of that border). */
 #vmTable thead th .col-resizer::after {
-  content: ""; position: absolute; top: 25%; bottom: 25%; right: 0; width: 1px;
-  background: var(--border); transition: background .12s;
+  content: ""; position: absolute; top: 0; bottom: 0; right: -1px; width: 1px;
+  background: transparent; transition: background .12s;
 }
 #vmTable thead th:hover .col-resizer::after { background: var(--text-muted); }
 #vmTable thead th .col-resizer:hover::after,
@@ -550,6 +564,30 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 #vmTable tbody td[data-ff]:hover { color: var(--accent); }
 #vmTable tbody td[data-ff]:hover .badge { box-shadow: 0 0 0 2px var(--accent-soft); }
 .cell-filter { cursor: pointer; }
+/* One-line cells: value + bar side by side, tags after the name, "+N" for
+   extra IPs / tags (full list in the tooltip). */
+#vmTable .vb { display: flex; align-items: center; gap: 8px; }
+#vmTable .vb-v { font-variant-numeric: tabular-nums; text-align: right; flex: none; }
+#vmTable [data-col="cpu"] .vb-v { min-width: 1.6em; }
+#vmTable [data-col="ram"] .vb-v { min-width: 3.9em; }
+#vmTable [data-col="disk"] .vb-v { min-width: 4.4em; }
+#vmTable .vb .usage-mini { width: 46px; margin-top: 0; flex: none; }
+#vmTable.cols-fixed .vb { overflow: hidden; }
+.vm-tags { margin-left: 6px; }
+.vm-tag {
+  display: inline-block; font-size: .68rem; line-height: 1.35; padding: 0 .38rem;
+  margin-right: 3px; border-radius: 4px; vertical-align: 1px; font-weight: 500;
+  color: var(--text-muted); background: var(--bs-tertiary-bg, #f3f5f9); border: 1px solid var(--border);
+}
+html.theme-dark .vm-tag { background: rgba(148,163,184,.1); }
+.cell-more {
+  display: inline-block; font-size: .7rem; line-height: 1.35; padding: 0 .32rem;
+  border-radius: 4px; color: var(--text-muted); background: rgba(100,116,139,.12);
+  cursor: help; vertical-align: 1px; font-variant-numeric: tabular-nums;
+}
+.vm-density .btn { font-size: .78rem; }
+#vmTable .state-badge { padding: .1rem .55rem; }
+#vmTable td > .badge, #vmTable td > .state-badge, #vmTable td > span > .badge { vertical-align: middle; }
 .cell-filter:hover { color: var(--accent); text-decoration: underline dotted; }
 
 /* ---------- Durum rozetleri ---------- */
@@ -1529,9 +1567,6 @@ html.theme-dark .disk-item { background: color-mix(in srgb, var(--accent) 12%, t
 .disk-count-badge .bi { font-size: .7rem; }
 
 /* Disk cell: size + count badge on one row (badge right-aligned), bar below */
-.disk-cell { display: flex; flex-direction: column; gap: 2px; min-width: 92px; }
-.disk-cell-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.disk-cell .usage-mini { width: 100%; }
 
 /* ---------- Kernel vulnerabilities (phase 160) ---------- */
 .vu-crit { background: rgba(190,24,93,.13); color: #a3124e; border-color: rgba(190,24,93,.34); }

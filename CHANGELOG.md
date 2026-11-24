@@ -30,6 +30,22 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 Phases after v1.9.0 (phase 173 →; internal v1.9.1 →).
 
+### ▤ Virtual Machines table: more rows, one consistent grid (phase 175)
+- Asked: too few rows fit on screen, and only some columns had a divider.
+- **One line per row:** CPU / RAM / disk bars sit next to the value instead
+  of under it, tags follow the VM name as small chips (more than two →
+  "+N"), the IP column shows the first address and "+N" (all addresses in
+  the tooltip; the VM detail still lists them all), tighter cell padding and
+  status badges. Row height 50 px → 35 px: about 16 rows instead of 11 on a
+  900 px screen.
+- **Same divider on every column**, header and body. The table now uses
+  separate borders, so the lines stay on the sticky header and the sticky
+  name column too (with collapsed borders a sticky cell's border scrolls
+  away - that is why only the name column had one). The resize handle no
+  longer draws its own short tick; it lights up on hover / drag.
+- **Row height** switch in the **Columns** menu: Compact (default) /
+  Comfortable; remembered per browser.
+
 ### ⏹ Stop a running download, switch automatic downloads off; package file names (phase 174)
 - Asked on prod (no internet): the automatic boot sync kept running for a
   long time ("running (boot)") - wasted traffic and work, with no way to stop it.
