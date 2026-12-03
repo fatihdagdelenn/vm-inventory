@@ -36,6 +36,7 @@
 - [Search syntax](#-search-syntax)
 - [Roles and permissions](#-roles-and-permissions)
 - [LDAP / Active Directory](#-ldap--active-directory-optional)
+- [Single sign-on (Keycloak, Entra ID…)](#-single-sign-on-openid-connect-optional)
 - [Production notes](#-production-notes)
 - [Troubleshooting](#-troubleshooting)
 - [Project layout](#-project-layout)
@@ -77,6 +78,7 @@ All of these are answered from one search box in well under a second. **No SSH a
 | 🔀 **Live migration & lifecycle** | vMotion / Proxmox migration **from which host to which**, plus the user; create, **clone**, delete and template conversions tracked separately |
 | 🖥️ **Console access audit** *(optional)* | Users who opened a VM console (noVNC / SPICE / MKS) — off by default, grouped in 30-minute windows |
 | 👁️ **Cluster visibility** | Hide old / test clusters from counts and lists with one switch, from the **Clusters** button in the top bar; nothing is deleted |
+| 🔗 **Cluster UI links** | A cluster name on the VM page opens that cluster in its own management UI: the vSphere Client page of the cluster, or the Proxmox UI (`:8006`). The address comes from the platform; operators can set their own per cluster |
 | 🏷️ **Cluster aliases** | Standalone ESXi hosts (no cluster) can be given a cluster name per host; the platform's real cluster always wins |
 | ⚡ **Live usage** | VM and host CPU / RAM usage plus real disk fill (thin-provisioning aware); refreshed every ~3 minutes by a light job |
 | 🐧 **Full OS version** | Detailed guest OS on VMware (e.g. *"Ubuntu 24.04.1 LTS"*, vSphere 8.0 U2+ with VMware Tools 11.2+); on Proxmox via the QEMU Guest Agent |
@@ -84,11 +86,11 @@ All of these are answered from one search box in well under a second. **No SSH a
 | 🖧 **Hosts** | Sortable host table with CPU / RAM / disk bars, uptime and per-host VM list |
 | 🛡️ **OS lifecycle (EOL)** | Every VM's OS release is matched against [endoflife.date](https://endoflife.date): **Support** column, `support:eol` search, dashboard card, export columns; extended-support subscriptions recorded per VM, tag or product — [details](#-os-support-and-vulnerabilities) |
 | 🐞 **Vulnerabilities** | Linux kernels (Ubuntu, Debian, RHEL family, Oracle Linux, SUSE, Photon) and Windows (build + update revision) matched against OSV.dev, the vendors' own feeds, Microsoft MSRC and the **CISA KEV** list: **Open CVEs** column, Vulnerabilities page, `cve:` / `kev:evet` search, the update or KB that fixes each finding; works offline with a data package — [details](#-os-support-and-vulnerabilities) |
-| 🏢 **Physical inventory** | Non-virtualised hardware (servers, storage, SAN switches, backup appliances) entered by hand; hypervisor hosts flow in automatically and keep your manual fields |
+| 🏢 **Physical inventory** | Non-virtualised hardware (servers, storage, SAN switches, backup appliances) entered by hand; hypervisor hosts flow in automatically and keep your manual fields; **clone** a device or host to add a similar one in seconds |
 | 💽 **Per-disk view** | Every disk of a multi-disk VM is listed; a separate "Disks" sheet in exports |
 | ⏱️ **Migration-aware uptime** | Proxmox resets uptime on live migration (bugzilla #499); the real guest uptime is read from the agent when possible, otherwise boot time is carried across the migration |
 | 🗂️ **Pools / folders / tags** | vCenter resource pools & folders, Proxmox pools, platform tags (vCenter REST tags / Proxmox tags) — all searchable |
-| 👥 **Role-based access** | Admin / Operator / Viewer + optional LDAP / AD login |
+| 👥 **Role-based access** | Admin / Operator / Viewer + optional LDAP / AD login + **single sign-on** with any OpenID Connect provider (Keycloak, Microsoft Entra ID, ADFS, Authentik…), roles from provider groups |
 | 🔐 **Security** | Fernet-encrypted credentials, bcrypt, CSRF protection, sliding sessions, audit log |
 | 🌐 **Bilingual UI** | English and Turkish, switchable in the top bar; works fully offline (no CDN) |
 
@@ -317,19 +319,19 @@ If an agent cannot be installed (appliances, locked-down OSes), type the IP in t
 | Screen | What you do there |
 |---|---|
 | **Dashboard** | Overall state: counts, resource totals, charts (click a slice to open the filtered list), capacity forecast, idle VMs, recent changes, platform health. **Top CPU / RAM / Disk VM** cards show the VM's IP and host on hover; a click opens the VM list sorted by the same metric with that VM highlighted. Layout is drag-and-drop and stored per user; **Edit Dashboard → Reset** returns to the default, aligned layout |
-| **Virtual Machines** | Search + quick-filter menus + advanced panel + grouping. Live usage bars in the CPU / RAM / disk columns (yellow 75%+, red 90%+). **Columns** and **Export** are in the table header; the Columns menu also sets the row height (Compact / Comfortable). One line per row: extra IPs and tags fold into "+N" (full list in the tooltip and the detail panel). Click a row for the detail panel (owner, tags, environment, notes, manual IP are edited there). Host / cluster / VLAN / pool / folder cells are clickable filters |
+| **Virtual Machines** | Search + quick-filter menus + advanced panel + grouping. Live usage bars in the CPU / RAM / disk columns (yellow 75%+, red 90%+). **Columns** and **Export** are in the table header; the Columns menu also sets the row height (Compact / Comfortable). One line per row: extra IPs and tags fold into "+N" (full list in the tooltip and the detail panel). Click a row for the detail panel (owner, tags, environment, notes, manual IP are edited there). Host / VLAN / pool / folder cells are clickable filters; the **cluster name opens the cluster's management UI** in a new tab (the rest of the cell still filters) |
 | **Hosts** | ESXi / PVE nodes in one table: management IP, hypervisor version, hardware brand / model, CPU model, cores, CPU / RAM / disk bars, cluster, VM count, uptime, state. Every column sorts; clicking the VM count lists that host's VMs, and a VM opens its detail panel on the same page. Operators can correct the hardware model by hand (pencil icon) — Proxmox cannot report the exact model through its API; the manual value is marked and used in Physical Inventory and exports too |
 | **Datastores** | Capacity, fill, type, connected hosts, resolved clusters. Card / type / node / table views; **hide local disks** to see shared capacity; capacity-overlap warning for shared stores seen by several clusters |
 | **Snapshots** | Every snapshot in one list with age — sort by age to find the forgotten ones |
 | **Backups** | Proxmox / PBS backups per VM. When a permission or configuration is missing it **says why** instead of showing an empty list. *(vCenter has no backup API, so this screen is Proxmox-only)* |
 | **Networks** | Port groups / bridges / SDN vnets and host NICs, grouped by host, cluster, VLAN or physical cards |
 | **Topology** | Live Cytoscape map: platform → cluster → host → VM, layer filters, node positions saved per account, reachable / unreachable VM links |
-| **Physical Inventory** | Non-virtualised hardware: servers, storage, SAN switches, backup appliances, with location, management / iLO-BMC IP, optional web UI address, brand, model, serial, role and state. Management and iLO addresses are **links that open the device's web console** in a new tab (Proxmox nodes `:8006`, ESXi hosts `/ui/` by default). Hypervisor hosts appear here **read-only**; the fields you add to them survive every sync |
+| **Physical Inventory** | Non-virtualised hardware: servers, storage, SAN switches, backup appliances, with location, management / iLO-BMC IP, optional web UI address, brand, model, serial, role and state. Management and iLO addresses are **links that open the device's web console** in a new tab (Proxmox nodes `:8006`, ESXi hosts `/ui/` by default). Hypervisor hosts appear here **read-only**; the fields you add to them survive every sync. The **clone** icon (⧉) opens the form filled from a device or host — serial number, management / iLO IP and web address stay empty because they belong to the source; the history shows which device it was cloned from |
 | **Reports** | Instant Excel / CSV / PDF (with filters) + scheduled daily reports (written to `data/reports/`). Scope: **VM / Host / Datastore / Physical / Everything**; VM exports include allocation **and** usage columns and a separate **Disks** sheet |
 | **Change History** | Added / deleted / cloned / migrated VMs, per-field **old → new** values, category, source and **who did it**, with date range and filters — see below |
 | **Vulnerabilities** | Every CVE with an open finding: severity / CVSS, CISA KEV flag with due date, description, affected VMs (fixable / no fix / uncertain). Filters for severity, fix state and KEV; Excel / CSV export. `?vm=<id>` lists one VM's findings |
 | **Platforms** | Connections, manual sync, API error logs |
-| **Administration** *(admin)* | Users, audit log; **Synchronization** (full and usage sync intervals, 1–1440 min, applied immediately; console-access tracking); **OS Support** (lifecycle data, tracked products, extended-support exceptions); **Vulnerability Data** (download / upload, distributions to download, company certificate, VMs not verified and why) |
+| **Administration** *(admin)* | Users, audit log; **Synchronization** (full and usage sync intervals, 1–1440 min, applied immediately; console-access tracking); **OS Support** (lifecycle data, tracked products, extended-support exceptions); **Vulnerability Data** (download / upload, distributions to download, company certificate, VMs not verified and why); **Single Sign-On** (OpenID Connect provider, role mapping) |
 
 ## 🕵️ Change history: who, what, when?
 
@@ -466,8 +468,8 @@ The **?** button next to the search box shows all of this in the app, and **ever
 | Role | Can |
 |---|---|
 | **Viewer** | See every screen and report |
-| **Operator** | + edit notes / owner / tags / manual IP, cluster visibility and aliases, manual sync, scheduled reports |
-| **Admin** | + platforms, users, audit log, sync settings |
+| **Operator** | + edit notes / owner / tags / manual IP, cluster visibility, aliases and UI addresses, physical devices, manual sync, scheduled reports |
+| **Admin** | + platforms, users, audit log, sync settings, single sign-on |
 
 ## 🔗 LDAP / Active Directory (optional)
 
@@ -481,6 +483,23 @@ LDAP_DEFAULT_ROLE=viewer
 ```
 
 LDAP users are created on first login (default role: viewer) and promoted from the Administration screen. The local `admin` account keeps working independently of LDAP.
+
+## 🔐 Single sign-on (OpenID Connect, optional)
+
+**Administration → Single Sign-On.** Works with any provider that publishes an OpenID Connect discovery document: Keycloak, Microsoft Entra ID, ADFS, Authentik, Okta… Nothing to add to `.env`, no extra package.
+
+1. In the provider, create a client (Keycloak: *Clients → Create client*, type OpenID Connect, **Client authentication** on, **Standard flow** only).
+2. Copy the **Redirect URI** shown on the settings page (`https://<inventory address>/auth/sso/callback`) into the client's *Valid redirect URIs*. It must match the address users open the inventory with — behind a reverse proxy, the outside address.
+3. Fill in **Issuer URL** (Keycloak: `https://<server>/realms/<realm>`), **Client ID** and **Client secret**, press **Test** (reads the discovery document and signing keys), switch it on and save.
+4. *(Roles)* Send group membership in a claim (Keycloak: client scope mapper *Group Membership*, claim name `groups`, *Full group path* off) and list the groups for Admin / Operator / Viewer. The role is then set from the groups on **every** sign-in (highest match). "No match" decides what happens to everyone else: sign in as viewer (default) or refuse. Keycloak realm / client roles work too: set the claim to `realm_access.roles` or `resource_access.<client>.roles`.
+
+How it works: authorization code flow with PKCE; `state` and `nonce` in a short-lived signed cookie; the ID token's signature (provider JWKS), issuer, audience, expiry and nonce are verified; groups missing from the ID token are read from the userinfo endpoint. The client secret is stored encrypted like platform passwords.
+
+- The login page shows the SSO button above the local form (optionally the local form is folded away). **Local accounts keep working**, so a broken SSO setup never locks the admin out.
+- SSO users are created on first sign-in (source **SSO** in the user list) with name and e-mail from the provider. An SSO user name that already exists as a local / LDAP account is **refused** unless *Allow SSO sign-in to a local account with the same name* is on — otherwise a provider user called `admin` could take over the local admin.
+- *Also end the provider session on logout* sends the browser to the provider's logout endpoint; add `https://<inventory address>/login` to the client's *Valid post logout redirect URIs*.
+- Provider certificate signed by the company CA: upload that CA under **Vulnerability Data → Company certificate**; SSO uses the same trust list.
+- A refused sign-in shows a short reason on the login page; the detail (missing group, wrong audience, expired request…) is in **Audit Log** as `login_failed`.
 
 ## 🏭 Production notes
 
@@ -546,6 +565,8 @@ Volumes (database, uploaded files) are not touched — never `docker compose dow
 | Windows on Proxmox: **"update revision not readable … 403"** in the logs | The token lacks agent exec: `VM.GuestAgent.Unrestricted` (PVE 9) / `VM.Monitor` (PVE 8), see Step 3. Failures are retried after an hour or on an app restart |
 | UI looks old after an upgrade | Static files are versioned automatically; if it persists, press Ctrl+F5 once. If the footer version is still old, the Docker image was not rebuilt: `docker compose up -d --build` |
 | `ENCRYPTION_KEY` error | `.env` needs a valid Fernet key (generator command above) |
+| SSO: provider says **invalid redirect_uri** | The Redirect URI on **Administration → Single Sign-On** must be listed exactly (scheme, host, port) in the client's *Valid redirect URIs* |
+| SSO: "not in a group that has access" | The group claim did not carry a listed group: check the claim name and the mapper (*Full group path*, *Add to ID token / userinfo*); the audit log lists the reason |
 
 ## 📂 Project layout
 
@@ -558,7 +579,7 @@ vm-inventory/
 │   ├── models/              # ORM: inventory, physical, lifecycle, vulnerability data, users, audit
 │   ├── core/                # security, search engine, scheduler, OS identity, version compare, outbound HTTP
 │   ├── collectors/          # vmware_collector (pyVmomi), proxmox_collector (proxmoxer)
-│   ├── services/            # sync (diffing, actor matching), lifecycle, vulnerabilities, reports, ldap
+│   ├── services/            # sync (diffing, actor matching), lifecycle, vulnerabilities, reports, ldap, sso (OpenID Connect)
 │   ├── api/                 # REST endpoints (vms, hosts, clusters, platforms, physical, lifecycle, vulns, …)
 │   ├── resources/           # bundled data: OS lifecycle seed, Debian kernel ABI table
 │   ├── templates/           # Jinja2 HTML templates

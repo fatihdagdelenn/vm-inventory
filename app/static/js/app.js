@@ -441,7 +441,7 @@ const App = {
            t('vm.diskUsedTotal', 'Gerçek kullanım (VM geneli)') + ': ' +
            App.fmtGb(v.disk_used_gb) + '</div>' : '')) +
       row('Host', App.esc(v.host)) +
-      row('Cluster', App.esc(v.cluster)) +
+      row('Cluster', v.cluster_url ? App.extLink(v.cluster, v.cluster_url) : App.esc(v.cluster)) +
       row('Pool', App.esc(v.pool)) +
       row(t('vm.folder', 'Klasör'), App.esc(v.folder)) +
       row('Datastore', App.esc(v.datastore)) +

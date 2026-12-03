@@ -38,6 +38,7 @@ class Host(Base):
     disk_used_gb = Column(Float)                    # Used disk (GB)
     cluster = Column(String(128), index=True)       # Cluster name
     cluster_is_alias = Column(Boolean, default=False)  # cluster came from a ClusterAlias (platform reported none)
+    cluster_ref = Column(String(64))                # platform id of the cluster (vCenter MoRef "domain-c8"), for UI deep links
     status = Column(String(16), index=True)         # online | offline | maintenance
     last_boot = Column(DateTime)                     # Last boot time (for uptime)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
@@ -301,6 +302,18 @@ class ClusterSetting(Base):
     id = Column(Integer, primary_key=True)
     name = Column(String(128), unique=True, nullable=False, index=True)
     visible = Column(Boolean, default=True, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class ClusterLink(Base):
+    """Operator-set web UI address of a cluster (phase 176). Without a row the
+    link is derived from the platform (vCenter /ui/ deep link, Proxmox :8006);
+    see core/cluster_links.py. Keyed by name like ClusterSetting."""
+    __tablename__ = "cluster_links"
+
+    id = Column(Integer, primary_key=True)
+    name = Column(String(128), unique=True, nullable=False, index=True)
+    url = Column(String(255), nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 

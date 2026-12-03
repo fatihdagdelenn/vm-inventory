@@ -65,9 +65,21 @@ def decrypt_secret(encrypted: str) -> str:
 SESSION_COOKIE_NAME = "session"
 
 
-def create_session_token(user: User) -> str:
-    """Produce a signed, timestamped session token."""
-    return session_serializer.dumps({"uid": user.id, "role": user.role})
+def create_session_token(user: User, sso: bool = False) -> str:
+    """Produce a signed, timestamped session token. `sso` marks a session that
+    came from single sign-on (logout may then end the provider session too)."""
+    data = {"uid": user.id, "role": user.role}
+    if sso:
+        data["sso"] = True
+    return session_serializer.dumps(data)
+
+
+def session_data(token: str) -> dict:
+    """Signed session payload regardless of age ({} when invalid) - logout only."""
+    try:
+        return session_serializer.loads(token or "") or {}
+    except BadSignature:
+        return {}
 
 
 def set_session_cookie(response, token: str) -> None:

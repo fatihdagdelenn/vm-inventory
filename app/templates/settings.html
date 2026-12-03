@@ -6,6 +6,7 @@
   <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabSync" data-i18n="st2.sync">Senkronizasyon</a></li>
   <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabLifecycle" data-i18n="lc.tab">İşletim Sistemi Desteği</a></li>
   <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabVuln" data-i18n="vd2.tab">Zafiyet Verisi</a></li>
+  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabSso" data-i18n="sso.tab">Tek Oturum Açma</a></li>
 </ul>
 <div class="tab-content">
   <div class="tab-pane fade show active" id="tabUsers">
@@ -257,6 +258,112 @@
         <div class="table-responsive"><table class="table table-sm mb-0 vd-ecos"><thead><tr>
           <th data-i18n="vd2.eco">Ekosistem</th><th class="text-end" data-i18n="vd2.cves">CVE</th></tr></thead>
           <tbody id="vdEcos"></tbody></table></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="tab-pane fade" id="tabSso">
+  <div class="row g-3">
+    <div class="col-xl-7">
+      <div class="card panel">
+        <div class="card-header d-flex align-items-center gap-2">
+          <i class="bi bi-shield-lock"></i> <span data-i18n="sso.title">Tek oturum açma (OpenID Connect)</span>
+          <div class="form-check form-switch ms-auto mb-0">
+            <input class="form-check-input" type="checkbox" id="ssoEnabled">
+            <label class="form-check-label small" for="ssoEnabled" data-i18n="sso.enabled">Açık</label>
+          </div>
+        </div>
+        <div class="card-body sso-form">
+          <p class="text-muted small mb-3" data-i18n="sso.desc">Keycloak, Microsoft Entra ID, ADFS, Authentik gibi OpenID Connect destekleyen bir kimlik sağlayıcıyla giriş. Yerel hesaplar çalışmaya devam eder; SSO ayarı bozulsa da admin yerel hesabıyla girebilir.</p>
+          <div class="sso-section" data-i18n="sso.secProvider">Sağlayıcı</div>
+          <div class="mb-3">
+            <label class="form-label" for="ssoIssuer">Issuer URL</label>
+            <div class="input-group">
+              <input id="ssoIssuer" class="form-control" placeholder="https://keycloak.example.lan/realms/infra">
+              <button class="btn btn-outline-secondary" type="button" id="ssoTestBtn" onclick="Settings.ssoTest()">
+                <i class="bi bi-plug"></i> <span data-i18n="sso.test">Test et</span></button>
+            </div>
+            <div class="form-text" data-i18n="sso.issuerHint">Sonuna /.well-known/openid-configuration eklenince discovery belgesi açılan adres. Keycloak: https://&lt;sunucu&gt;/realms/&lt;realm&gt;</div>
+            <div id="ssoTestResult" class="sso-test d-none"></div>
+          </div>
+          <div class="row g-3 mb-3">
+            <div class="col-md-6"><label class="form-label" for="ssoClientId">Client ID</label>
+              <input id="ssoClientId" class="form-control" placeholder="vm-inventory"></div>
+            <div class="col-md-6"><label class="form-label" for="ssoSecret">Client secret</label>
+              <input id="ssoSecret" type="password" class="form-control" autocomplete="new-password">
+              <div class="form-check mt-1 d-none" id="ssoClearWrap"><input class="form-check-input" type="checkbox" id="ssoClearSecret">
+                <label class="form-check-label small" for="ssoClearSecret" data-i18n="sso.clearSecret">Kayıtlı secret'ı sil (public client)</label></div></div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="ssoRedirect">Redirect URI</label>
+            <div class="input-group">
+              <input id="ssoRedirect" class="form-control">
+              <button class="btn btn-outline-secondary" type="button" onclick="Settings.ssoCopy()" data-i18n-title="sso.copy" title="Kopyala"><i class="bi bi-clipboard"></i></button>
+            </div>
+            <div class="form-text" data-i18n="sso.redirectHint">Sağlayıcıda istemcinin izinli yönlendirme adreslerine (Keycloak: Valid redirect URIs) aynen ekleyin. Uygulamaya tarayıcıda açtığınız adresle eşleşmeli.</div>
+          </div>
+          <div class="row g-3 mb-3">
+            <div class="col-md-6"><label class="form-label" for="ssoScopes">Scopes</label>
+              <input id="ssoScopes" class="form-control" placeholder="openid profile email"></div>
+            <div class="col-md-6"><label class="form-label" for="ssoLabel" data-i18n="sso.label">Giriş düğmesi yazısı</label>
+              <input id="ssoLabel" class="form-control" data-i18n-ph="sso.labelPh" placeholder="Tek oturum açma (SSO) ile giriş"></div>
+          </div>
+
+          <div class="sso-section" data-i18n="sso.secUsers">Kullanıcılar ve roller</div>
+          <div class="row g-3 mb-3">
+            <div class="col-md-6"><label class="form-label" for="ssoUserClaim" data-i18n="sso.userClaim">Kullanıcı adı claim'i</label>
+              <input id="ssoUserClaim" class="form-control" placeholder="preferred_username"></div>
+            <div class="col-md-6"><label class="form-label" for="ssoGroupsClaim" data-i18n="sso.groupsClaim">Grup / rol claim'i</label>
+              <input id="ssoGroupsClaim" class="form-control" placeholder="groups">
+              <div class="form-text" data-i18n="sso.groupsHint">Noktalı yol olabilir: realm_access.roles, resource_access.vm-inventory.roles</div></div>
+          </div>
+          <div class="sso-roles mb-2">
+            <label class="form-label" for="ssoAdminGroups"><span class="badge text-bg-danger">Admin</span></label>
+            <input id="ssoAdminGroups" class="form-control form-control-sm" data-i18n-ph="sso.groupsPh" placeholder="grup adları, virgülle">
+            <label class="form-label" for="ssoOperatorGroups"><span class="badge text-bg-warning text-dark" data-i18n="role.operator">Operatör</span></label>
+            <input id="ssoOperatorGroups" class="form-control form-control-sm" data-i18n-ph="sso.groupsPh" placeholder="grup adları, virgülle">
+            <label class="form-label" for="ssoViewerGroups"><span class="badge text-bg-secondary" data-i18n="role.viewer">Görüntüleyici</span></label>
+            <input id="ssoViewerGroups" class="form-control form-control-sm" data-i18n-ph="sso.groupsPh" placeholder="grup adları, virgülle">
+            <label class="form-label" for="ssoDefaultRole" data-i18n="sso.defaultRole">Eşleşmeyen</label>
+            <select id="ssoDefaultRole" class="form-select form-select-sm">
+              <option value="viewer" data-i18n="sso.defViewer">Görüntüleyici olarak gir</option>
+              <option value="operator" data-i18n="sso.defOperator">Operatör olarak gir</option>
+              <option value="admin" data-i18n="sso.defAdmin">Admin olarak gir</option>
+              <option value="" data-i18n="sso.defDeny">Giriş verme</option>
+            </select>
+          </div>
+          <div class="form-text mb-3" data-i18n="sso.rolesHint">Grup listelerinden biri doluysa rol her girişte sağlayıcıdaki gruplara göre yeniden belirlenir (en yüksek eşleşen rol). Hepsi boşsa yeni kullanıcı varsayılan rolle açılır, sonra rolü burada Kullanıcılar sekmesinden yönetilir. Keycloak tam yol gönderirse (/ops/admins) son parça da eşleşir.</div>
+
+          <div class="sso-section" data-i18n="sso.secOptions">Seçenekler</div>
+          <div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" id="ssoLocalCollapsed">
+            <label class="form-check-label" for="ssoLocalCollapsed" data-i18n="sso.localCollapsed">Giriş sayfasında yerel giriş formunu katla (SSO düğmesi öne çıkar)</label></div>
+          <div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" id="ssoLogoutIdp">
+            <label class="form-check-label" for="ssoLogoutIdp" data-i18n="sso.logoutIdp">Çıkışta sağlayıcıdaki oturumu da kapat</label>
+            <div class="form-text" data-i18n="sso.logoutHint">Sağlayıcıda giriş sayfasının adresini (…/login) çıkış sonrası izinli adreslere ekleyin (Keycloak: Valid post logout redirect URIs).</div></div>
+          <div class="form-check form-switch mb-3"><input class="form-check-input" type="checkbox" id="ssoLinkLocal">
+            <label class="form-check-label" for="ssoLinkLocal" data-i18n="sso.linkLocal">Aynı adlı yerel / LDAP hesabına SSO ile girişe izin ver</label>
+            <div class="form-text" data-i18n="sso.linkHint">Kapalıyken sağlayıcıdan gelen "admin" kullanıcısı yerel admin hesabına bağlanamaz. Yalnızca sağlayıcıdaki kullanıcı adlarına güveniyorsanız açın.</div></div>
+          <button class="btn btn-primary" id="ssoSaveBtn" onclick="Settings.ssoSave()">
+            <i class="bi bi-check-lg"></i> <span data-i18n="pl.save">Kaydet</span></button>
+          <span id="ssoMsg" class="ms-2 small"></span>
+        </div>
+      </div>
+    </div>
+    <div class="col-xl-5">
+      <div class="card panel sso-help">
+        <div class="card-header"><i class="bi bi-info-circle"></i> <span data-i18n="sso.kcTitle">Keycloak'ta istemci</span></div>
+        <div class="card-body small">
+          <ol class="mb-2 ps-3">
+            <li data-i18n="sso.kc1">Clients → Create client: tip OpenID Connect, Client ID örn. vm-inventory.</li>
+            <li data-i18n="sso.kc2">Client authentication: açık, Authentication flow: yalnızca Standard flow.</li>
+            <li data-i18n="sso.kc3">Valid redirect URIs: soldaki Redirect URI. Valid post logout redirect URIs: aynı adresin …/login hali.</li>
+            <li data-i18n="sso.kc4">Credentials sekmesindeki Client secret'ı buraya yapıştırın.</li>
+            <li data-i18n="sso.kc5">Grupla rol vermek için: Client scopes → vm-inventory-dedicated → Add mapper → Group Membership, Token Claim Name "groups", Full group path kapalı, ID token ve userinfo'ya ekle.</li>
+          </ol>
+          <div class="text-muted" data-i18n="sso.kcNote">Sağlayıcının sertifikası şirket kök sertifikasıyla imzalıysa onu Zafiyet Verisi → Şirket sertifikası kartından yükleyin; SSO da aynı güven listesini kullanır.</div>
+          <div class="text-muted mt-2" id="ssoUsersInfo"></div>
+        </div>
       </div>
     </div>
   </div>

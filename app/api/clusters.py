@@ -10,10 +10,13 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from ..models import VirtualMachine, Host, ClusterSetting, ClusterAlias, AuditLog, Platform
+from ..models import (VirtualMachine, Host, ClusterSetting, ClusterAlias, ClusterLink,
+                      AuditLog, Platform)
 from ..models.user import User
 from ..core.security import get_current_user, require_role, validate_csrf
 from ..core.audit import log_audit
+from ..core.cluster_links import ClusterLinker
+from ..core.weblinks import normalize_web_url
 
 router = APIRouter(prefix="/api/clusters", tags=["clusters"])
 
@@ -76,6 +79,7 @@ def list_clusters(db: Session = Depends(get_db),
     names.discard(NONE_SENTINEL)   # handled separately
 
     alias_names = _alias_names(db)
+    links = _cluster_urls(db)
     items = [{
         "name": n,
         "vm_count": vm_counts.get(n, 0),
@@ -84,6 +88,7 @@ def list_clusters(db: Session = Depends(get_db),
         "in_inventory": n in vm_counts or n in host_counts,
         "is_none": False,
         "is_alias": n in alias_names,
+        **links.get(n, {"url": "", "url_auto": "", "web_url": ""}),
     } for n in sorted(names)]
 
     # The "(No cluster)" group: listed when the inventory has blank-cluster
@@ -100,6 +105,63 @@ def list_clusters(db: Session = Depends(get_db),
         })
     return {"items": items,
             "hidden_count": sum(1 for i in items if not i["visible"])}
+
+
+def _cluster_urls(db: Session) -> dict:
+    """name -> {url (effective), url_auto (from the platform), web_url (manual)}.
+    A name on several platforms takes the platform with the most VMs."""
+    linker = ClusterLinker(db)
+    best = {}
+    rows = db.query(VirtualMachine.cluster, VirtualMachine.platform_id,
+                    func.count(VirtualMachine.id)) \
+             .group_by(VirtualMachine.cluster, VirtualMachine.platform_id).all()
+    rows += [(c, pid, 0) for c, pid in
+             db.query(Host.cluster, Host.platform_id).distinct().all()]
+    for name, pid, n in rows:
+        if name and (name not in best or n > best[name][1]):
+            best[name] = (pid, n)
+    out = {}
+    for name in set(best) | set(linker.manual):
+        auto = linker.auto(best[name][0], name) if name in best else ""
+        manual = linker.manual.get(name, "")
+        out[name] = {"url": manual or auto, "url_auto": auto, "web_url": manual}
+    return out
+
+
+class LinkPayload(BaseModel):
+    name: str
+    url: str = ""              # empty = back to the address taken from the platform
+
+
+@router.put("/link")
+def set_link(payload: LinkPayload, request: Request,
+             db: Session = Depends(get_db),
+             user: User = Depends(require_role("operator"))):
+    """Set / clear the web UI address a cluster name opens. Operator and above."""
+    validate_csrf(request, None)
+    name = payload.name.strip()
+    if not name or name == NONE_SENTINEL:
+        raise HTTPException(400, "Cluster adı boş olamaz")
+    try:
+        url = normalize_web_url(payload.url)
+    except ValueError:
+        raise HTTPException(400, "Geçersiz web adresi: yalnızca http(s) adresi, "
+                                 "IP veya host[:port] girilebilir")
+    row = db.query(ClusterLink).filter_by(name=name).first()
+    old = row.url if row else ""
+    if url:
+        if row:
+            row.url = url
+        else:
+            db.add(ClusterLink(name=name, url=url))
+    elif row:
+        db.delete(row)
+    if (old or "") != (url or ""):
+        log_audit(db, user, "cluster_link", target=name, old=old or None,
+                  new=url or "platformdan", request=request)
+    db.commit()
+    return {"ok": True, "name": name, **_cluster_urls(db).get(
+        name, {"url": "", "url_auto": "", "web_url": ""})}
 
 
 class VisibilityPayload(BaseModel):

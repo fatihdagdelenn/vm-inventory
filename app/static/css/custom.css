@@ -323,6 +323,14 @@ html.theme-light .app-version { color: rgba(226,232,240,.5); }
 .cv-main { flex: 1; min-width: 0; }
 .cv-name { font-weight: 600; font-size: .88rem; overflow-wrap: anywhere; }
 .cv-meta { font-size: .74rem; color: var(--text-muted); }
+.cv-meta .cv-url { color: var(--text-muted); }
+.cv-meta .cv-link-edit { font-size: .74rem; line-height: 1; vertical-align: baseline; color: var(--text-muted); }
+.cv-meta .cv-link-edit:hover { color: var(--accent); }
+.cv-row { flex-wrap: wrap; }
+.cv-link-form { display: flex; flex-wrap: wrap; gap: 4px; flex-basis: 100%; padding-left: 3rem; margin-top: 2px; }
+.cv-link-form .cv-link-input { flex: 1; min-width: 0; }
+.cv-link-form .form-text { margin-top: 0; font-size: .72rem; }
+#vmTable a.cl-link { border-bottom-style: dotted; }
 .cv-row.is-hidden .cv-name { color: var(--text-muted); }
 .cv-only { font-size: .74rem; text-decoration: none; opacity: 0; transition: opacity .12s; white-space: nowrap; }
 .cv-row:hover .cv-only, .cv-only:focus { opacity: 1; }
@@ -1617,3 +1625,35 @@ html.theme-dark .vu-skip { color: #7d8b9c; }
 .vu-cell .vu-kevmore:hover { text-decoration: underline; }
 html.theme-dark .vu-cell .vu-kevmore { color: #ff8a80; }
 .vu-pager { display: flex; gap: .4rem; align-items: center; justify-content: flex-end; padding: .5rem .75rem; }
+
+/* Physical inventory clone (phase 176) */
+.ph-clone-note {
+  font-size: .82rem; padding: .5rem .75rem; margin-bottom: .9rem; border-radius: 8px;
+  background: rgba(59,130,246,.08); border: 1px solid rgba(59,130,246,.22); color: var(--text);
+}
+.ph-clone-note i { color: var(--accent); margin-right: .25rem; }
+
+/* Login: single sign-on (phase 176) */
+.login-sso-btn { display: flex; align-items: center; justify-content: center; gap: .45rem; padding: .55rem .75rem; }
+.login-or { display: flex; align-items: center; gap: .75rem; margin: 1rem 0; color: var(--text-muted); font-size: .78rem; }
+.login-or::before, .login-or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+.login-local-toggle { color: var(--text-muted); text-decoration: none; }
+.login-local-toggle:hover { color: var(--accent); }
+.login-sso-hint { font-size: .74rem; opacity: .8; margin-top: .15rem; }
+
+/* Administration -> Single sign-on (phase 176) */
+.sso-section {
+  font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em;
+  color: var(--text-muted); margin: 1.1rem 0 .6rem; padding-bottom: .3rem; border-bottom: 1px solid var(--border);
+}
+.sso-form .sso-section:first-of-type { margin-top: 0; }
+.sso-roles { display: grid; grid-template-columns: 7.5rem 1fr; gap: .45rem .75rem; align-items: center; }
+.sso-roles .form-label { margin: 0; }
+.sso-test { margin-top: .5rem; font-size: .8rem; padding: .5rem .7rem; border-radius: 8px; border: 1px solid var(--border); }
+.sso-test.is-ok { background: rgba(34,197,94,.06); border-color: rgba(34,197,94,.25); }
+.sso-test.is-bad { background: rgba(239,68,68,.06); border-color: rgba(239,68,68,.3); color: var(--text); }
+.sso-test code { font-size: .78rem; }
+.sso-help ol li { margin-bottom: .35rem; }
+/* Form hints follow the app theme (Bootstrap's --bs-secondary-color is not
+   themed here, so .form-text was near-invisible on dark panels). */
+html.theme-dark .form-text { color: var(--text-muted); }

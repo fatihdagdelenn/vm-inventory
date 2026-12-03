@@ -15,6 +15,9 @@ class User(Base):
     password_hash = Column(String(255))          # bcrypt hash; may be empty for LDAP users
     role = Column(String(16), default="viewer")  # admin | operator | viewer
     is_ldap = Column(Boolean, default=False)     # authenticated via LDAP/AD?
+    # Where the account came from: NULL/"local" (created here), "sso" (created
+    # by an OpenID Connect sign-in, phase 176). LDAP keeps using is_ldap.
+    auth_source = Column(String(16))
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     last_login = Column(DateTime)

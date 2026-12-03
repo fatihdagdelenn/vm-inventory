@@ -25,6 +25,7 @@ class Platform(Base):
     location = Column(String(128))                        # Location label (for grouping)
     environment = Column(String(32), default="production")# production | test | development
     enabled = Column(Boolean, default=True)
+    instance_uuid = Column(String(64))                    # vCenter instanceUuid (vSphere Client deep links)
     last_sync = Column(DateTime)                          # Last successful sync
     last_usage_sync = Column(DateTime)                    # Last usage-data refresh
     last_sync_status = Column(String(16))                 # success | error | running

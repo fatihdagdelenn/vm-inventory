@@ -20,7 +20,7 @@ from .core.security import (get_current_user, hash_password,
                             refresh_session_token, set_session_cookie)
 from .core.scheduler import start_scheduler, stop_scheduler
 from .api import (auth, dashboard, vms, hosts, networks, platforms, physical, datastores, snapshots, backups,
-                  reports, admin, clusters, topology, user_settings, lifecycle, vulns)
+                  reports, admin, clusters, topology, user_settings, lifecycle, vulns, sso)
 
 logging.basicConfig(level=logging.INFO,
                     format="%(asctime)s %(name)s %(levelname)s %(message)s")
@@ -126,7 +126,7 @@ for router in (auth.router, dashboard.router, vms.router, hosts.router,
                networks.router, platforms.router, reports.router, admin.router,
                clusters.router, datastores.router, snapshots.router, backups.router,
                topology.router, user_settings.router, physical.router, lifecycle.router,
-               vulns.router):
+               vulns.router, sso.router):
     app.include_router(router)
 
 
@@ -167,9 +167,16 @@ def _render(request: Request, path: str):
 
 
 @app.get("/login", response_class=HTMLResponse)
-def login_page(request: Request, error: int = 0):
+def login_page(request: Request, error: int = 0, sso_error: str = ""):
+    from .services.sso_service import public_info
+    db = SessionLocal()
+    try:
+        sso = public_info(db)
+    finally:
+        db.close()
     return templates.TemplateResponse("login.html",
-                                      {"request": request, "error": error})
+                                      {"request": request, "error": error, "sso": sso,
+                                       "sso_error": sso_error[:24]})
 
 
 # Create a route per page.

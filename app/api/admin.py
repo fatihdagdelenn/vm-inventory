@@ -20,6 +20,7 @@ def list_users(db: Session = Depends(get_db),
                user: User = Depends(require_role("admin"))):
     return {"items": [{"id": u.id, "username": u.username, "full_name": u.full_name,
                        "email": u.email, "role": u.role, "is_ldap": u.is_ldap,
+                       "auth_source": u.auth_source or ("ldap" if u.is_ldap else "local"),
                        "is_active": u.is_active,
                        "last_login": to_iso(u.last_login)}
                       for u in db.query(User).all()]}

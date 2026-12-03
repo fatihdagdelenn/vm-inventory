@@ -126,13 +126,18 @@ const Physical = {
         : '—';
       // Actions: manual -> edit/delete; host -> "complete extras"
       let actions = '';
+      const cloneTip = window.t('ph.cloneTip', 'Klonla — bu cihazın bilgileriyle yeni cihaz');
       if (canEdit && isHost) {
-        actions = '<button class="btn btn-sm btn-link p-0" title="' +
+        actions = '<button class="btn btn-sm btn-link p-0 me-2" title="' +
           window.t('ph.completeExtras', 'Ek bilgileri tamamla') +
-          '" onclick=\'Physical.openHost(' + d.host_id + ')\'><i class="bi bi-pencil-square"></i></button>';
+          '" onclick=\'Physical.openHost(' + d.host_id + ')\'><i class="bi bi-pencil-square"></i></button>' +
+          '<button class="btn btn-sm btn-link p-0 ph-clone-btn" title="' + cloneTip +
+            '" onclick="Physical.cloneHost(' + d.host_id + ')"><i class="bi bi-copy"></i></button>';
       } else if (canEdit) {
         actions = '<button class="btn btn-sm btn-link p-0 me-2" title="' + window.t('action.edit', 'Düzenle') +
             '" onclick=\'Physical.openForm(' + d.id + ')\'><i class="bi bi-pencil"></i></button>' +
+          '<button class="btn btn-sm btn-link p-0 me-2 ph-clone-btn" title="' + cloneTip +
+            '" onclick="Physical.clone(' + d.id + ')"><i class="bi bi-copy"></i></button>' +
           '<button class="btn btn-sm btn-link p-0 text-danger" title="' + window.t('action.delete', 'Sil') +
             '" onclick="Physical.remove(' + d.id + ')"><i class="bi bi-trash"></i></button>';
       }
@@ -193,26 +198,57 @@ const Physical = {
     document.getElementById('phServerFields').style.display = type === 'server' ? '' : 'none';
   },
 
-  openForm(id) {
+  /** `src` (clone, phase 176): a device or platform-host row whose fields
+   *  pre-fill a NEW device. Identity fields (serial, management / iLO IP, web
+   *  address) are left empty - they belong to the source device. */
+  openForm(id, src = null) {
     const d = id ? Physical.items.find(x => x.id === id) : null;
+    const f = d || src;
     document.getElementById('phId').value = d ? d.id : '';
     document.getElementById('phModalTitle').textContent =
-      d ? window.t('ph.edit', 'Cihaz Düzenle') : window.t('ph.add', 'Cihaz Ekle');
-    // Editing: preselect the device's type. Adding: NO preselection, so the
+      d ? window.t('ph.edit', 'Cihaz Düzenle')
+        : src ? window.t('ph.cloneTitle', 'Cihazı Klonla') : window.t('ph.add', 'Cihaz Ekle');
+    // Editing / cloning: preselect the type. Adding: NO preselection, so the
     // user must consciously choose (prevents accidental "server" default).
     document.querySelectorAll('input[name="phType"]').forEach(r => { r.checked = false; });
-    if (d) document.getElementById('pt_' + d.device_type).checked = true;
+    if (f) document.getElementById('pt_' + f.device_type).checked = true;
     document.getElementById('phTypeErr').style.display = 'none';
-    const set = (f, v) => { document.getElementById('f_' + f).value = v == null ? '' : v; };
-    set('name', d && d.name); set('location', d && d.location);
-    set('mgmt_ip', d && d.mgmt_ip); set('ilo_ip', d && d.ilo_ip); set('web_url', d && d.web_url);
-    set('brand', d && d.brand); set('model', d && d.model);
-    set('serial_no', d && d.serial_no); set('cpu', d && d.cpu);
-    set('ram_gb', d && d.ram_gb); set('os', d && d.os); set('notes', d && d.notes);
-    document.getElementById('f_status').value = (d && d.status) || 'active';
-    document.getElementById('f_role').value = (d && d.role) || '';
+    const set = (k, v) => { document.getElementById('f_' + k).value = v == null ? '' : v; };
+    const ident = src ? () => '' : k => f && f[k];
+    set('name', src ? src.name + ' ' + window.t('ph.copySuffix', '(kopya)') : (f && f.name));
+    set('location', f && f.location);
+    set('mgmt_ip', ident('mgmt_ip')); set('ilo_ip', ident('ilo_ip')); set('web_url', ident('web_url'));
+    set('brand', f && f.brand); set('model', f && f.model);
+    set('serial_no', ident('serial_no')); set('cpu', f && f.cpu);
+    set('ram_gb', f && f.ram_gb); set('os', f && f.os); set('notes', f && f.notes);
+    document.getElementById('f_status').value = (f && f.status) || 'active';
+    document.getElementById('f_role').value = (f && f.role) || '';
+    Physical.cloneFrom = src ? src.name : '';
+    const note = document.getElementById('phCloneNote');
+    note.classList.toggle('d-none', !src);
+    note.innerHTML = src
+      ? '<i class="bi bi-copy"></i> ' + window.t('ph.cloneNote',
+          '<b>{ad}</b> bilgileriyle yeni cihaz. Seri no, yönetim / iLO IP ve web adresi kaynağa ait olduğu için boş bırakıldı.')
+          .replace('{ad}', App.esc(src.name))
+      : '';
     Physical.toggleServerFields();
-    bootstrap.Modal.getOrCreateInstance(document.getElementById('phModal')).show();
+    const modal = document.getElementById('phModal');
+    if (src) modal.addEventListener('shown.bs.modal', () => {
+      const n = document.getElementById('f_name'); n.focus(); n.select();
+    }, { once: true });
+    bootstrap.Modal.getOrCreateInstance(modal).show();
+  },
+
+  clone(id) {
+    const d = Physical.items.find(x => x.id === id && x.source !== 'platform');
+    if (d) Physical.openForm(null, d);
+  },
+
+  /** A platform host becomes a manual physical server: hardware, CPU / RAM,
+   *  OS, role and location are copied. */
+  cloneHost(hostId) {
+    const h = Physical.items.find(x => x.source === 'platform' && x.host_id === hostId);
+    if (h) Physical.openForm(null, Object.assign({}, h, { device_type: 'server', status: 'active' }));
   },
 
   async save() {
@@ -235,6 +271,7 @@ const Physical = {
     };
     if (!payload.name) { App.toast(window.t('ph.nameRequired', 'Ad zorunludur'), 'danger'); return; }
     const id = document.getElementById('phId').value;
+    if (!id && Physical.cloneFrom) payload.cloned_from = Physical.cloneFrom;
     try {
       await App.api(id ? '/api/physical/' + id : '/api/physical',
                     { method: id ? 'PUT' : 'POST', body: payload });
@@ -243,9 +280,13 @@ const Physical = {
     // Confirmation names the type, so a wrong choice is caught immediately.
     const tl = Physical.typeLabel(payload.device_type);
     App.toast(id ? window.t('ph.saved', 'Kaydedildi')
-                 : window.t('ph.addedAs', '{ad}, {tip} olarak eklendi')
-                     .replace('{ad}', payload.name).replace('{tip}', tl),
+                 : payload.cloned_from
+                   ? window.t('ph.clonedAs', '{ad}, {kaynak} klonlanarak eklendi')
+                       .replace('{ad}', payload.name).replace('{kaynak}', payload.cloned_from)
+                   : window.t('ph.addedAs', '{ad}, {tip} olarak eklendi')
+                       .replace('{ad}', payload.name).replace('{tip}', tl),
               'success');
+    Physical.cloneFrom = '';
     Physical.load();
   },
 
@@ -314,9 +355,10 @@ const Physical = {
     body.innerHTML = (data.items || []).length ? data.items.map(h => {
       let ch = '—';
       if (h.changes) {
-        ch = Object.entries(h.changes).slice(0, 6).map(([f, ov]) =>
-          '<code>' + App.esc(f) + '</code>: ' + App.esc(String(ov[0] ?? '∅')) +
-          ' → ' + App.esc(String(ov[1] ?? '∅'))).join('<br>');
+        ch = Object.entries(h.changes).slice(0, 6).map(([f, ov]) => f === 'cloned_from'
+          ? '<i class="bi bi-copy"></i> ' + window.t('ph.clonedFrom', 'Klonlandığı cihaz') + ': <b>' + App.esc(String(ov[1] ?? '')) + '</b>'
+          : '<code>' + App.esc(f) + '</code>: ' + App.esc(String(ov[0] ?? '∅')) +
+            ' → ' + App.esc(String(ov[1] ?? '∅'))).join('<br>');
       }
       return '<tr><td class="small text-nowrap">' + App.esc((h.changed_at || '').replace('T', ' ').slice(0, 16)) + '</td>' +
         '<td><span class="badge ' + (AC[h.action] || 'text-bg-secondary') + '">' + (AL[h.action] || h.action) + '</span></td>' +

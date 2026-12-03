@@ -1,4 +1,4 @@
 """Application version. Format: <major>.<minor>.<patch>[.<build>]
 Bumped per release; the optional build component tracks incremental work."""
 
-APP_VERSION = "1.9.3"
+APP_VERSION = "1.9.4"

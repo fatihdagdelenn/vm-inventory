@@ -350,6 +350,10 @@ def sync_platform(platform_id: int):
         collector = _build_collector(platform)
         collector.connect()
         hosts_data = collector.collect_hosts()
+        # vCenter instanceUuid for vSphere Client deep links (cluster pages)
+        iu = getattr(collector, "instance_uuid", "") or ""
+        if isinstance(iu, str) and iu and iu != (platform.instance_uuid or ""):
+            platform.instance_uuid = iu[:64]
         vms_data = collector.collect_vms()
         nets_data = collector.collect_networks()
         ds_data = collector.collect_datastores()

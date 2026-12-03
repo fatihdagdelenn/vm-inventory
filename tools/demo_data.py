@@ -38,7 +38,7 @@ now = datetime.utcnow().replace(microsecond=0)
 
 # ---------------------------------------------------------------- platforms
 vc = Platform(name="East vCenter", type="vcenter", host="vcsa-east.example.lan", port=443,
-              location="Frankfurt", environment="production", enabled=True,
+              instance_uuid="5f1c2a9e-7d3b-4c8a-9e61-2b0d4f7a1c35", location="Frankfurt", environment="production", enabled=True,
               last_sync=now - timedelta(minutes=4), last_usage_sync=now - timedelta(minutes=1),
               last_sync_status="success")
 px = Platform(name="West Proxmox", type="proxmox", host="pve-west.example.lan", port=8006,
@@ -80,6 +80,7 @@ for i, (name, plat, cl, cpu, cores, ram, model) in enumerate(host_specs):
              cpu_usage_pct=round(rnd.uniform(18, 71), 1),
              disk_total_gb=None if not is_pve else 1800, disk_used_gb=None if not is_pve else 540,
              cluster=cl or "Replica-Site", cluster_is_alias=not cl,
+             cluster_ref=(None if is_pve or not cl else {"PROD-East": "domain-c8", "DMZ": "domain-c21"}.get(cl)),
              status="online", last_boot=now - timedelta(days=rnd.randint(9, 140)))
     hosts.append(h)
 db.add_all(hosts)

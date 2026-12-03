@@ -36,6 +36,7 @@
 - [Arama Söz Dizimi](#-arama-söz-dizimi)
 - [Roller ve Yetkiler](#-roller-ve-yetkiler)
 - [LDAP / Active Directory](#-ldap--active-directory-opsiyonel)
+- [Tek oturum açma (Keycloak, Entra ID…)](#-tek-oturum-açma-openid-connect-opsiyonel)
 - [Üretim Ortamı Notları](#-üretim-ortamı-notları)
 - [Sorun Giderme](#-sorun-giderme)
 - [Proje Yapısı](#-proje-yapısı)
@@ -83,12 +84,13 @@ Bu soruların hepsi tek arama kutusundan, saniyeden kısa sürede yanıtlanır. 
 | 🖧 **Host detayı & sıralama** | Host tablosunda tüm kolonlar tıklanabilir sıralanır (metin/sayı/IP/durum); VM sayısına tıklayınca host'un VM listesi açılır, oradan VM detayı **aynı sayfada** görüntülenir |
 | 🛡️ **İşletim sistemi yaşam döngüsü (EOL)** | Her VM'in OS sürümü [endoflife.date](https://endoflife.date) verisiyle eşleşir: **Destek** sütunu, `destek:eol` araması, dashboard kartı, export sütunları; uzatılmış destek abonelikleri VM, etiket veya ürün bazında girilir — [ayrıntılar](#-i̇şletim-sistemi-desteği-ve-zafiyetler) |
 | 🐞 **Zafiyetler** | Linux çekirdekleri (Ubuntu, Debian, RHEL ailesi, Oracle Linux, SUSE, Photon) ve Windows (yapı + güncelleme numarası) OSV.dev, üreticilerin kendi verisi, Microsoft MSRC ve **CISA KEV** listesiyle eşleşir: **Açık CVE** sütunu, Zafiyetler sayfası, `cve:` / `kev:evet` araması, her bulguyu kapatan güncelleme veya KB; internetsiz sunucuda veri paketiyle çalışır — [ayrıntılar](#-i̇şletim-sistemi-desteği-ve-zafiyetler) |
-| 🏢 **Fiziksel envanter** | Sanallaştırma dışı donanım (fiziksel sunucu, storage, SAN switch, yedekleme ünitesi) elle girilir; lokasyon / yönetim IP / iLO-BMC IP / marka / model / seri no / rol. Sanallaştırma host'ları buraya otomatik akar, elle eklenen alanlar senkronizasyonda korunur |
+| 🏢 **Fiziksel envanter** | Sanallaştırma dışı donanım (fiziksel sunucu, storage, SAN switch, yedekleme ünitesi) elle girilir; lokasyon / yönetim IP / iLO-BMC IP / marka / model / seri no / rol. Sanallaştırma host'ları buraya otomatik akar, elle eklenen alanlar senkronizasyonda korunur; benzer bir cihazı eklemek için cihaz ya da host **klonlanır** |
+| 🔗 **Cluster arayüz bağlantıları** | Sanal Makineler sayfasında cluster adı, o cluster'ı kendi yönetim arayüzünde açar: vSphere Client'taki cluster sayfası ya da Proxmox arayüzü (`:8006`). Adres platformdan çıkarılır; operatör cluster başına kendi adresini girebilir |
 | 💽 **Disk disk görünürlük** | Çok diskli VM'lerde her diskin boyutu ayrı listelenir; export'ta ayrı "Diskler" sayfası. *(Kullanım oranı platformlarda yalnız VM geneli verilir — disk başına değil; arayüzde böyle etiketlidir)* |
 | ⏱️ **Göç-farkında uptime** | Proxmox'un uptime sayacı canlı göçte sıfırlanır (bugzilla #499). Gerçek misafir uptime'ı mümkünse QEMU ajanından okunur, değilse göç boyunca boot zamanı taşınır — gerçek yeniden başlatmada sıfırlanır |
 | 🗂️ **Pool / klasör / etiket** | vCenter resource pool & klasör, Proxmox pool; platform etiketleri (vCenter REST tag / Proxmox tags) — hepsi aranır, filtrelenir ve gösterilir |
 | 🧰 **Kolon seçici** | VM listesinde görünür kolonları tek menüden seçme (tercih tarayıcıda hatırlanır) |
-| 👥 **Rol bazlı yetki** | Admin / Operatör / Görüntüleyici + opsiyonel LDAP/AD girişi |
+| 👥 **Rol bazlı yetki** | Admin / Operatör / Görüntüleyici + opsiyonel LDAP/AD girişi + OpenID Connect destekleyen herhangi bir sağlayıcıyla (Keycloak, Microsoft Entra ID, ADFS, Authentik…) **tek oturum açma**, roller sağlayıcı gruplarından |
 | 🏷️ **Manuel zenginleştirme** | VM'lere not, sahip, ortam ve etiket atama; ayrıca platformdan gelen açıklama (vCenter annotation / Proxmox description) "Platform Notu" olarak gösterilir |
 | 🔐 **Güvenlik** | Fernet ile şifreli kimlik bilgisi saklama, bcrypt, CSRF koruması, kayan oturum (son hareketten itibaren zaman aşımı), audit log |
 | 🌐 **İki dilli arayüz** | Türkçe ve İngilizce (üst çubuktan geçiş); kod yorumları, loglar ve release notları İngilizce. CDN'siz, internetsiz çalışır |
@@ -321,19 +323,19 @@ Dashboard'daki **"Dikkat Gerektirenler"** kartından *"Agent/Tools kurulu olmaya
 | Ekran | Ne yapılır? |
 |---|---|
 | **Dashboard** | Genel durum: sayılar, kaynak toplamları, grafikler (dilime tıklayınca filtreli liste açılır), son değişiklikler, platform sağlığı. Yerleşim sürükle-bırak ile değiştirilir ve hesaba kaydedilir; **Dashboard'u Düzenle → Sıfırla** hizalı varsayılan yerleşime döndürür. Cluster görünürlüğü üst çubuktaki **Cluster'lar** düğmesinden (veya cluster grafiğindeki **Yönet**'ten) yönetilir. **En Çok CPU / RAM / Disk Kullanan VM** kartlarında bar üzerine gelince VM'in IP'si ve bağlı olduğu host görünür; bara tıklayınca Sanal Makineler listesi çalışan VM'lerle, **aynı metriğe göre büyükten küçüğe sıralı** açılır ve tıklanan VM vurgulanır |
-| **Sanal Makineler** | Arama + gelişmiş filtre + gruplama. CPU/RAM/disk kolonlarında anlık kullanım çubukları (sarı %75+, kırmızı %90+); ayrıca VM ID, Pool, Klasör, Tags ve Uptime kolonları. **Kolonlar** menüsünden görünür sütunları ve satır yüksekliğini (Sıkı / Rahat) seçebilirsiniz (tercih tarayıcıda saklanır). Her satır tek satırdır: fazla IP ve etiketler "+N" olarak katlanır (tam liste ipucunda ve detay panelinde). Satıra tıklayınca detay paneli; not/sahip/etiket buradan düzenlenir. Host/cluster/VLAN/pool/klasör hücreleri tıklanabilir filtredir |
+| **Sanal Makineler** | Arama + gelişmiş filtre + gruplama. CPU/RAM/disk kolonlarında anlık kullanım çubukları (sarı %75+, kırmızı %90+); ayrıca VM ID, Pool, Klasör, Tags ve Uptime kolonları. **Kolonlar** menüsünden görünür sütunları ve satır yüksekliğini (Sıkı / Rahat) seçebilirsiniz (tercih tarayıcıda saklanır). Her satır tek satırdır: fazla IP ve etiketler "+N" olarak katlanır (tam liste ipucunda ve detay panelinde). Satıra tıklayınca detay paneli; not/sahip/etiket buradan düzenlenir. Host/VLAN/pool/klasör hücreleri tıklanabilir filtredir; **cluster adı cluster'ın yönetim arayüzünü** yeni sekmede açar (hücrenin geri kalanı yine filtreler). Adres üst çubuktaki **Cluster'lar** penceresinde her cluster'ın yanındaki kalemle değiştirilir |
 | **Host'lar** | ESXi/PVE node'ları tek tabloda: Host adı, Yönetim IP, OS/hipervizör sürümü, donanım marka/modeli, CPU modeli, çekirdek sayısı, CPU/RAM/Disk kullanım çubukları, cluster, VM sayısı, çalışma süresi (uptime) ve durum. **Tüm sütun başlıkları tıklanabilir** — metin (A-Z), sayısal, IP ve durum bazlı sıralama. **VM sayısına tıklayınca** o host'taki VM'leri (ad, IP, güç durumu, anlık CPU/RAM) listeleyen bir pencere açılır; listedeki bir VM'e tıklayınca **aynı sayfada** VM detay paneli açılır (Sanal Makineler ekranındaki panelle aynı). **Donanım marka/modeli** operatör ve üstü tarafından kalem simgesiyle elle düzeltilebilir — Proxmox tam modeli API ile bildirmez; elle girilen değer "elle" rozetiyle işaretlenir, Fiziksel Envanter'de ve export'larda da kullanılır |
 | **Datastore'lar** | Depolama alanları: kapasite, doluluk, tip, bağlı host'lar, çözümlenmiş cluster'lar. Kart / tip / node / tablo görünümleri; **yerel diskleri gizle** filtresi (paylaşımlı kapasiteyi ayrı görmek için), çok-cluster'lı paylaşımlı depolarda **kapasite çakışma uyarısı**, kart üzerinde son yedek yaşı rozeti |
 | **Snapshot'lar** | Tüm snapshot'lar tek listede: VM, ad, açıklama, yaş, boyut. Uzun süredir duran snapshot'ları bulmak için yaş sıralaması; gizli cluster'lar listeden düşer |
 | **Yedekler** | Proxmox / PBS yedekleri: VM başına arşivler, depo, boyut, yaş. İzin veya yapılandırma eksikse **sebebini söyleyen tanılama notu** verir (sessiz boş liste yok). *vCenter'ın yedek API'si olmadığı için bu ekran yalnız Proxmox içindir* |
 | **Ağlar** | Port group / bridge / SDN vnet ve host fiziksel kartları (NIC). Açılır-kapanır gruplama: Host'a göre, Cluster'a göre, VLAN'a göre veya Fiziksel Kartlar; ad/VLAN/vSwitch/subnet/MAC araması |
 | **Topoloji** | Cytoscape tabanlı canlı harita: platform → cluster → host → VM katmanları, katman filtreleri, sürüklenen düğüm konumları hesapta saklanır, VM erişim kabloları (yeşil/kırmızı) |
-| **Fiziksel Envanter** | Sanallaştırma dışındaki donanım: fiziksel sunucu, storage, SAN switch, yedekleme ünitesi. Lokasyon, yönetim IP, iLO/BMC IP, marka, model, seri no, CPU, RAM, rol, durum. **Cihaz tipi zorunludur** ve alanlar tipe göre değişir (storage/SAN switch'te CPU/RAM sorulmaz). Sanallaştırma host'ları buraya **salt-okunur** olarak akar; onlara iLO/lokasyon/seri no/rol gibi alanları siz eklersiniz, senkronizasyon bu eklemeleri ezmez. Yanlış gelen marka/model elle düzeltilebilir. **Yönetim IP ve iLO adresleri tıklanabilir**: cihazın web arayüzü yeni sekmede açılır (Proxmox node'u `:8006`, ESXi host'u `/ui/` varsayılan); farklı port/yoldaki arayüzler için isteğe bağlı **Web arayüzü** alanı vardır |
+| **Fiziksel Envanter** | Sanallaştırma dışındaki donanım: fiziksel sunucu, storage, SAN switch, yedekleme ünitesi. Lokasyon, yönetim IP, iLO/BMC IP, marka, model, seri no, CPU, RAM, rol, durum. **Cihaz tipi zorunludur** ve alanlar tipe göre değişir (storage/SAN switch'te CPU/RAM sorulmaz). Sanallaştırma host'ları buraya **salt-okunur** olarak akar; onlara iLO/lokasyon/seri no/rol gibi alanları siz eklersiniz, senkronizasyon bu eklemeleri ezmez. Yanlış gelen marka/model elle düzeltilebilir. **Yönetim IP ve iLO adresleri tıklanabilir**: cihazın web arayüzü yeni sekmede açılır (Proxmox node'u `:8006`, ESXi host'u `/ui/` varsayılan); farklı port/yoldaki arayüzler için isteğe bağlı **Web arayüzü** alanı vardır. **Klonla** simgesi (⧉) formu bir cihazın ya da host'un bilgileriyle doldurur; seri no, yönetim / iLO IP ve web adresi kaynağa ait olduğu için boş kalır, geçmişte hangi cihazdan klonlandığı görünür |
 | **Raporlar** | Anlık Excel/CSV/PDF (filtre destekler) + her gün belirli saatte çalışan zamanlanmış raporlar (`data/reports/` klasörüne yazılır). Kapsam seçilir: **VM / Host / Datastore / Fiziksel / Tüm Envanter**. VM export'unda tahsis **ve** kullanım kolonları (CPU/RAM/disk), Pool, Çalışma Süresi; çok diskli VM'ler için ayrı **"Diskler"** sayfası (disk başına bir satır) |
 | **Geçmiş** | Envanter değişiklikleri: eklenen/silinen/klonlanan/göç eden VM'ler, alan bazında **eski→yeni** değerler, **kategori** (Donanım/Disk/Ağ/Güç/Göç/Yaşam Döngüsü), **kaynak** (platform/cluster/host/VM ID) ve **kim yaptı** (kullanıcı). Kategori ve varlık türüne göre filtrelenir. Ayrıntı için aşağıdaki "[Değişiklik Geçmişi: Kim, Neyi, Ne Zaman?](#-değişiklik-geçmişi-kim-neyi-ne-zaman)" bölümüne bakın |
 | **Zafiyetler** | Açık bulgusu olan her CVE: önem / CVSS, son tarihli CISA KEV işareti, açıklama, etkilenen VM'ler (düzeltilebilir / düzeltmesiz / belirsiz). Önem, düzeltme durumu ve KEV filtreleri; Excel / CSV. `?vm=<id>` tek VM'in bulgularını listeler |
 | **Platformlar** | Bağlantı yönetimi, manuel senkronizasyon, API hata logları |
-| **Yönetim** *(admin)* | Kullanıcılar ve audit log; **Senkronizasyon** (tam ve kullanım senkron aralıkları 1–1440 dk, anında uygulanır; konsol erişimi takibi ve temizliği); **İşletim Sistemi Desteği** (yaşam döngüsü verisi, takip edilen ürünler, uzatılmış destek istisnaları); **Zafiyet Verisi** (indirme / yükleme, indirilecek dağıtımlar, kurum sertifikası, doğrulanamayan VM'ler ve nedenleri) |
+| **Yönetim** *(admin)* | Kullanıcılar ve audit log; **Senkronizasyon** (tam ve kullanım senkron aralıkları 1–1440 dk, anında uygulanır; konsol erişimi takibi ve temizliği); **İşletim Sistemi Desteği** (yaşam döngüsü verisi, takip edilen ürünler, uzatılmış destek istisnaları); **Zafiyet Verisi** (indirme / yükleme, indirilecek dağıtımlar, kurum sertifikası, doğrulanamayan VM'ler ve nedenleri); **Tek Oturum Açma** (OpenID Connect sağlayıcısı, rol eşleme) |
 
 ## 🕵️ Değişiklik Geçmişi: Kim, Neyi, Ne Zaman?
 
@@ -483,8 +485,8 @@ Arama kutusundaki **?** butonu bu bilgileri arayüzde, **tıklanınca uygulanan 
 | Rol | Yetkiler |
 |---|---|
 | **Görüntüleyici** | Tüm ekranları ve raporları görüntüleme |
-| **Operatör** | + Not/sahip/etiket/elle IP düzenleme, manuel senkronizasyon, zamanlanmış rapor |
-| **Admin** | + Platform yönetimi, kullanıcı yönetimi, audit log |
+| **Operatör** | + Not/sahip/etiket/elle IP düzenleme, cluster görünürlüğü / takma adı / arayüz adresi, fiziksel cihazlar, manuel senkronizasyon, zamanlanmış rapor |
+| **Admin** | + Platform yönetimi, kullanıcı yönetimi, audit log, tek oturum açma |
 
 ## 🔗 LDAP / Active Directory (opsiyonel)
 
@@ -498,6 +500,23 @@ LDAP_DEFAULT_ROLE=viewer
 ```
 
 LDAP kullanıcıları ilk girişte otomatik oluşturulur (varsayılan rol: viewer); rolleri Yönetim ekranından yükseltilir. Lokal `admin` hesabı LDAP'tan bağımsız çalışmaya devam eder.
+
+## 🔐 Tek oturum açma (OpenID Connect, opsiyonel)
+
+**Yönetim → Tek Oturum Açma.** OpenID Connect discovery belgesi yayınlayan her sağlayıcıyla çalışır: Keycloak, Microsoft Entra ID, ADFS, Authentik, Okta… `.env`'e bir şey eklenmez, ek paket gerekmez.
+
+1. Sağlayıcıda bir istemci oluşturun (Keycloak: *Clients → Create client*, tip OpenID Connect, **Client authentication** açık, yalnızca **Standard flow**).
+2. Ayar sayfasındaki **Redirect URI**'yi (`https://<envanter adresi>/auth/sso/callback`) istemcinin *Valid redirect URIs* alanına kopyalayın. Kullanıcıların envanteri açtığı adresle aynı olmalı — reverse proxy arkasındaysa dışarıdaki adres.
+3. **Issuer URL** (Keycloak: `https://<sunucu>/realms/<realm>`), **Client ID** ve **Client secret**'ı girin, **Test et**'e basın (discovery belgesini ve imza anahtarlarını okur), açıp kaydedin.
+4. *(Roller)* Grup üyeliğini bir claim'de gönderin (Keycloak: istemci scope'una *Group Membership* mapper'ı, claim adı `groups`, *Full group path* kapalı) ve Admin / Operatör / Görüntüleyici gruplarını yazın. Rol bundan sonra **her girişte** gruplara göre belirlenir (en yüksek eşleşen). "Eşleşmeyen" diğerlerine ne olacağını belirler: görüntüleyici olarak gir (varsayılan) ya da giriş verme. Keycloak realm / client rolleri de olur: claim'i `realm_access.roles` ya da `resource_access.<client>.roles` yapın.
+
+Nasıl çalışır: PKCE'li authorization code akışı; `state` ve `nonce` kısa ömürlü imzalı bir çerezde; ID token'ın imzası (sağlayıcının JWKS'i), issuer, audience, süre ve nonce doğrulanır; ID token'da olmayan gruplar userinfo'dan okunur. Client secret platform parolaları gibi şifreli saklanır.
+
+- Giriş sayfasında SSO düğmesi yerel formun üstünde çıkar (isteğe bağlı yerel form katlanır). **Yerel hesaplar çalışmaya devam eder**; SSO ayarı bozulsa da admin dışarıda kalmaz.
+- SSO kullanıcıları ilk girişte, sağlayıcıdan gelen ad ve e-postayla oluşur (kullanıcı listesinde kaynak **SSO**). Yerel / LDAP hesabı olarak zaten var olan bir kullanıcı adı, *Aynı adlı yerel hesaba SSO ile girişe izin ver* açık değilse **reddedilir** — yoksa sağlayıcıdaki `admin` adlı biri yerel admin hesabını alabilirdi.
+- *Çıkışta sağlayıcıdaki oturumu da kapat* tarayıcıyı sağlayıcının çıkış adresine gönderir; istemcinin *Valid post logout redirect URIs* alanına `https://<envanter adresi>/login` ekleyin.
+- Sağlayıcının sertifikası şirket CA'sıyla imzalıysa o CA'yı **Zafiyet Verisi → Şirket sertifikası**'ndan yükleyin; SSO aynı güven listesini kullanır.
+- Reddedilen girişte giriş sayfası kısa bir neden gösterir; ayrıntı (grup yok, audience yanlış, istek süresi doldu…) **Audit Log**'da `login_failed` olarak durur.
 
 ## 🏭 Üretim Ortamı Notları
 
@@ -563,6 +582,8 @@ Birimlere (veritabanı, yüklenen dosyalar) dokunulmaz — asla `docker compose 
 | Proxmox'ta Windows: loglarda **"update revision not readable … 403"** | Token'da agent exec izni yok: `VM.GuestAgent.Unrestricted` (PVE 9) / `VM.Monitor` (PVE 8), bkz. Adım 3. Başarısız denemeler bir saat sonra ya da uygulama yeniden başlatılınca tekrarlanır |
 | Güncelleme sonrası arayüz eski görünüyor | Statik dosyalar otomatik sürümlenir; sorun sürerse bir kez Ctrl+F5 yapın |
 | `ENCRYPTION_KEY` hatası | `.env`'de geçerli bir Fernet anahtarı olmalı (üretme komutu yukarıda) |
+| SSO: sağlayıcı **invalid redirect_uri** diyor | **Yönetim → Tek Oturum Açma**'daki Redirect URI istemcinin *Valid redirect URIs* listesinde birebir (şema, host, port) olmalı |
+| SSO: "erişim verilen bir grupta değil" | Grup claim'i listelenen bir grubu taşımıyor: claim adını ve mapper'ı (*Full group path*, *ID token / userinfo'ya ekle*) kontrol edin; nedeni Audit Log'da yazar |
 | cryptography ImportError (host'ta) | Sistem paketi bozuk; anahtar üretiminde `base64+os.urandom` komutunu kullanın veya venv açın |
 
 ## 📂 Proje Yapısı
@@ -576,7 +597,7 @@ vm-inventory/
 │   ├── models/              # ORM: envanter, fiziksel, yaşam döngüsü, zafiyet verisi, kullanıcılar, audit
 │   ├── core/                # güvenlik, arama motoru, zamanlayıcı, OS tanıma, sürüm karşılaştırma, dış HTTP
 │   ├── collectors/          # vmware_collector (pyVmomi), proxmox_collector (proxmoxer)
-│   ├── services/            # sync (fark analizi, kim yaptı), yaşam döngüsü, zafiyetler, raporlar, ldap
+│   ├── services/            # sync (fark analizi, kim yaptı), yaşam döngüsü, zafiyetler, raporlar, ldap, sso (OpenID Connect)
 │   ├── api/                 # REST endpoint'leri (vms, hosts, clusters, platforms, physical, lifecycle, vulns…)
 │   ├── resources/           # uygulamayla gelen veri: yaşam döngüsü seed'i, Debian çekirdek ABI tablosu
 │   ├── templates/           # Jinja2 HTML şablonları

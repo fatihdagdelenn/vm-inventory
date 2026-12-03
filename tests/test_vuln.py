@@ -1100,6 +1100,9 @@ import re  # noqa: E402
 db4, _ = make_env("_vuln4")
 ss.SessionLocal = _main_session
 vs._get = _osv_get
+# The fixture cursor dates are fixed (2026-11); without this the monthly
+# full-dump rule kicks in once the calendar passes them by OSV_FULL_DAYS.
+vs.OSV_FULL_DAYS = 100000
 try:
     r1 = vs.sync_osv(db4, ["Debian"])                      # first time: the dump
     assert r1["Debian"]["mode"] == "full" and r1["Debian"]["records"] == 1, r1

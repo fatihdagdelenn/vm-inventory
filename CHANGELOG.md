@@ -30,6 +30,44 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 Phases after v1.9.0 (phase 173 →; internal v1.9.1 →).
 
+### 🔐 Single sign-on, cluster UI links, device clone (phase 176)
+- **Single sign-on (OpenID Connect)** — Keycloak, Microsoft Entra ID, ADFS,
+  Authentik or any provider with a discovery document. Administration →
+  **Single Sign-On**: issuer, client id / secret (stored encrypted), redirect
+  URI (pre-filled from the browser address), scopes, user-name and group
+  claims (dotted paths such as `realm_access.roles`), groups per role with
+  "no match → viewer / operator / admin / refuse", button text, **Test**
+  (discovery + signing keys). Authorization code + PKCE; `state` / `nonce` in
+  a 10-minute signed cookie; ID token verified with the provider's JWKS
+  (signature, issuer, audience, expiry, nonce, `at_hash`) via python-jose -
+  no new dependency; groups missing from the ID token are read from
+  userinfo. Users are created on first sign-in (`users.auth_source = sso`,
+  "SSO" in the user list); with group lists filled the role follows the
+  provider groups on every sign-in. A name that already exists as a local /
+  LDAP account is refused unless explicitly allowed (no takeover of the
+  local `admin`). Optional: fold the local form on the login page, end the
+  provider session on logout. Local sign-in always keeps working. Refusals
+  show a short reason on the login page and the detail in the audit log.
+- **Cluster name opens the cluster UI** on the Virtual Machines page and in
+  the VM detail. vCenter: the vSphere Client page of that cluster
+  (`/ui/app/cluster;nav=h/urn:vmomi:ClusterComputeResource:<moref>:<instanceUuid>/summary`
+  - the sync now stores the cluster MoRef per host, `hosts.cluster_ref`, and
+  the vCenter instanceUuid, `platforms.instance_uuid`; until the first sync
+  after the update the link is `https://<vcenter>/ui/`). Proxmox:
+  `https://<platform address>:8006/`. Operators can set their own address
+  per cluster in the **Clusters** dialog (pencil next to each cluster, new
+  table `cluster_links`, `PUT /api/clusters/link`); empty = back to the
+  platform address. The rest of the cell still filters by cluster.
+- **Clone in Physical Inventory** — ⧉ on a manual device or a hypervisor
+  host opens the add form pre-filled (type, location, brand, model, CPU,
+  RAM, OS, role, notes); serial number, management / iLO IP and web address
+  are left empty. The new device's history names the source.
+- Dark theme: form hints (`.form-text`) follow the theme colour instead of
+  Bootstrap's unthemed grey.
+- Test suite: `tests/test_sso_links.py` (fake provider with a real RSA key);
+  `tests/test_vuln.py` no longer depends on the calendar (the fixed 2026-11
+  cursor dates hit the 30-day full-dump rule in December).
+
 ### ▤ Virtual Machines table: more rows, one consistent grid (phase 175)
 - Asked: too few rows fit on screen, and only some columns had a divider.
 - **One line per row:** CPU / RAM / disk bars sit next to the value instead

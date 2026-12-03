@@ -225,13 +225,19 @@ def create_device(request: Request, payload: dict = Body(...),
                   db: Session = Depends(get_db),
                   user: User = Depends(require_role("operator"))):
     validate_csrf(request, payload.pop("csrf_token", None))
+    # Clone (phase 176): the UI pre-fills the form from another device or a
+    # platform host and names the source; it is kept in the history only.
+    cloned_from = str(payload.pop("cloned_from", "") or "").strip()[:128]
     data = _clean(payload)
     d = PhysicalDevice(**data)
     db.add(d)
     db.flush()
-    _record(db, d, "created", user.username,
-            {k: [None, v] for k, v in data.items() if v not in (None, "")})
-    log_audit(db, user, "create", target=f"physical:{d.name}", request=request)
+    changes = {k: [None, v] for k, v in data.items() if v not in (None, "")}
+    if cloned_from:
+        changes = {"cloned_from": [None, cloned_from], **changes}
+    _record(db, d, "created", user.username, changes)
+    log_audit(db, user, "create", target=f"physical:{d.name}",
+              detail=(f"klon: {cloned_from}" if cloned_from else ""), request=request)
     db.commit()
     return _to_dict(d)
 

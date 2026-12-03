@@ -12,6 +12,7 @@ const ClusterVis = {
   hiddenCount: 0,
   changed: false,
   filter: '',
+  editing: null,      // cluster whose web UI address form is open
   /** Sayfa kendi tazeleme yolunu verebilir (örn. VM listesi yeniden yüklenir). */
   onChange: () => location.reload(),
 
@@ -73,6 +74,21 @@ const ClusterVis = {
       document.getElementById('cvList').addEventListener('click', e => {
         const only = e.target.closest('.cv-only'); if (only) ClusterVis.bulk({only: only.dataset.name, visible: true});
         if (e.target.closest('.cv-name-btn')) ClusterVis.showAlias();
+        const ed = e.target.closest('.cv-link-edit');
+        if (ed) {
+          ClusterVis.editing = ClusterVis.editing === ed.dataset.name ? null : ed.dataset.name;
+          ClusterVis.render();
+          const inp = document.querySelector('#cvList .cv-link-input'); if (inp) inp.focus();
+        }
+        const sv = e.target.closest('.cv-link-save');
+        if (sv) ClusterVis.saveLink(sv.dataset.name, sv.parentElement.querySelector('.cv-link-input').value.trim());
+        const rs = e.target.closest('.cv-link-reset');
+        if (rs) ClusterVis.saveLink(rs.dataset.name, '');
+      });
+      document.getElementById('cvList').addEventListener('keydown', e => {
+        const inp = e.target.closest('.cv-link-input'); if (!inp) return;
+        if (e.key === 'Enter') { e.preventDefault(); inp.parentElement.querySelector('.cv-link-save').click(); }
+        if (e.key === 'Escape') { e.stopPropagation(); ClusterVis.editing = null; ClusterVis.render(); }
       });
       document.getElementById('cvAliasView').addEventListener('click', e => {
         if (e.target.closest('.cv-back')) { ClusterVis.showList(); return; }
@@ -142,13 +158,66 @@ const ClusterVis = {
           '</div><div class="cv-meta">' + c.vm_count + ' VM · ' + c.host_count + ' host' +
           ((c.is_none || c.is_alias) && (c.vm_count || c.host_count) ? ' · <button type="button" class="btn btn-link btn-sm p-0 cv-name-btn">' +
             '<i class="bi bi-tag"></i> ' + (c.is_none ? t('cv.nameIt', 'Ad ver') : t('cv.renameIt', 'Adı değiştir')) +
-            '</button>' : '') + '</div></div>' +
+            '</button>' : '') + ClusterVis.linkMeta(c, edit) + '</div></div>' +
         (edit && all.length > 1 ? '<button type="button" class="btn btn-link btn-sm cv-only" data-name="' + nm + '" title="' +
           App.esc(t('cv.onlyTip', "Bunu göster, diğer tüm cluster'ları gizle")) + '">' + t('cv.only', 'Yalnız bu') + '</button>' : '') +
         '<span class="cv-state ' + (c.visible ? 'on' : 'off') + '">' +
           (c.visible ? t('cl.visible', 'Görünür') : t('cl.hidden', 'Gizli')) + '</span>' +
+        (ClusterVis.editing === c.name ? ClusterVis.linkForm(c) : '') +
       '</li>';
     }).join('') : '<li class="list-group-item text-muted small">' + t('cv.noMatch', 'Eşleşen cluster yok') + '</li>';
+  },
+
+  /* ---------- Cluster web UI address (phase 176) ---------- */
+  /** "· 🔗 host" in the row meta: the address the cluster name opens on the
+   *  VM page; operators get a pencil to set their own. */
+  linkMeta(c, edit) {
+    if (c.is_none) return '';
+    let host = '';
+    try { host = c.url ? new URL(c.url).host : ''; } catch (e) { host = c.url; }
+    const link = c.url
+      ? ' · <a class="ext-link cv-url" href="' + App.esc(c.url) + '" target="_blank" rel="noopener noreferrer" title="' +
+          App.esc((c.web_url ? t('cv.urlManual', 'Elle girilen adres') : t('cv.urlAuto', 'Platformdan alınan adres')) + ': ' + c.url) + '">' +
+          App.esc(host) + '<i class="bi bi-box-arrow-up-right"></i></a>' +
+          (c.web_url ? ' <span class="cv-alias-tag">' + t('cv.manualTag', 'elle') + '</span>' : '')
+      : ' · <span class="text-muted">' + t('cv.noUrl', 'arayüz adresi yok') + '</span>';
+    const pen = edit ? ' <button type="button" class="btn btn-link btn-sm p-0 cv-link-edit" data-name="' + App.esc(c.name) +
+      '" title="' + App.esc(t('cv.editUrl', 'Arayüz adresini değiştir')) + '"><i class="bi bi-pencil"></i></button>' : '';
+    return link + pen;
+  },
+
+  /** "vc.lan/ui/…/summary" style: host + first path segment, for hints. */
+  shortUrl(u) {
+    try {
+      const x = new URL(u);
+      const seg = x.pathname.split('/').filter(Boolean);
+      return x.host + (seg.length ? '/' + seg[0] + '/' + (seg.length > 1 ? '…' : '') : '/');
+    } catch (e) { return u; }
+  },
+
+  linkForm(c) {
+    return '<div class="cv-link-form">' +
+      '<input type="text" class="form-control form-control-sm cv-link-input" maxlength="255" value="' + App.esc(c.web_url || '') +
+        '" placeholder="https://…" title="' + App.esc(c.url_auto || '') + '">' +
+      '<button type="button" class="btn btn-sm btn-primary cv-link-save" data-name="' + App.esc(c.name) + '">' +
+        '<i class="bi bi-check-lg"></i></button>' +
+      (c.web_url ? '<button type="button" class="btn btn-sm btn-outline-secondary cv-link-reset" data-name="' + App.esc(c.name) +
+        '" title="' + App.esc(t('cv.useAuto', 'Platformdan alınan adrese dön')) + '"><i class="bi bi-arrow-counterclockwise"></i></button>' : '') +
+      '<div class="form-text w-100">' + (c.url_auto
+        ? t('cv.urlHint', 'Boş bırakılırsa platformdan alınan adres kullanılır: {u}')
+            .replace('{u}', '<a class="ext-link" href="' + App.esc(c.url_auto) + '" target="_blank" rel="noopener noreferrer" title="' +
+              App.esc(c.url_auto) + '">' + App.esc(ClusterVis.shortUrl(c.url_auto)) + '</a>')
+        : t('cv.urlHintNone', 'Platformdan adres çıkarılamadı; elle girin.')) + '</div>' +
+    '</div>';
+  },
+
+  async saveLink(name, url) {
+    let r;
+    try { r = await App.api('/api/clusters/link', {method: 'PUT', body: {name, url}}); } catch (e) { return; }
+    ClusterVis.editing = null;
+    ClusterVis.changed = true;
+    App.toast(r.web_url ? t('cv.urlSaved', 'Arayüz adresi kaydedildi') : t('cv.urlReset', 'Platformdan alınan adres kullanılacak'), 'success');
+    await ClusterVis.refresh(); ClusterVis.render();
   },
 
   /* ---------- Cluster'sız (standalone) host'lara takma ad ---------- */

@@ -15,6 +15,7 @@ from ..models import (VirtualMachine, Tag, User, AuditLog, Host,
 from ..core.timezone import to_iso
 from ..core.audit import log_audit
 from ..core.security import get_current_user, require_role, validate_csrf
+from ..core.cluster_links import ClusterLinker
 from ..core.search import apply_vm_search
 from ..core.os_family import distribution as os_family_distribution
 
@@ -181,8 +182,13 @@ def list_vms(q: str = "", page: int = 1, per_page: int = 50,
     else:
         query = query.order_by(sort_col.desc() if order == "desc" else sort_col.asc())
     items = query.offset((page - 1) * per_page).limit(per_page).all()
-    return {"total": total, "page": page, "per_page": per_page,
-            "items": [_vm_to_dict(v) for v in items]}
+    linker = ClusterLinker(db)
+    out = []
+    for v in items:
+        d = _vm_to_dict(v)
+        d["cluster_url"] = linker.url(v.platform_id, v.cluster)
+        out.append(d)
+    return {"total": total, "page": page, "per_page": per_page, "items": out}
 
 
 @router.get("/facets")
@@ -393,6 +399,7 @@ def get_vm(vm_id: int, db: Session = Depends(get_db),
     snaps = (db.query(Snapshot).filter_by(vm_id=vm.id)
                .order_by(Snapshot.created_at.asc().nullslast()).all())
     data = _vm_to_dict(vm)
+    data["cluster_url"] = ClusterLinker(db).url(vm.platform_id, vm.cluster)
     data["snapshots"] = [{
         "name": s.name, "created_at": to_iso(s.created_at),
         "age_days": s.age_days, "is_current": bool(s.is_current),
@@ -479,4 +486,6 @@ def update_vm_meta(vm_id: int, request: Request, payload: dict = Body(...),
         from ..services.lifecycle_service import recompute
         recompute(db, vm_ids=[vm.id])
         db.refresh(vm)
-    return _vm_to_dict(vm)
+    out = _vm_to_dict(vm)
+    out["cluster_url"] = ClusterLinker(db).url(vm.platform_id, vm.cluster)
+    return out

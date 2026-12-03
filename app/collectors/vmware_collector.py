@@ -266,12 +266,15 @@ class VMwareCollector:
         even if one host's parent read fails, the cluster name is not lost.
         """
         mapping = {}
+        # host MoRef -> cluster MoRef ("domain-c8"), for vSphere Client deep links
+        self._cluster_refs = {}
         try:
             for cl in self._get_objects([vim.ClusterComputeResource]):
                 try:
                     cname = cl.name
                     for h in cl.host:
                         mapping[h._moId] = cname
+                        self._cluster_refs[h._moId] = cl._moId
                 except Exception as exc:
                     logger.warning("Could not read cluster %s: %s",
                                    getattr(cl, "name", "?"), exc)
@@ -316,6 +319,14 @@ class VMwareCollector:
     def collect_hosts(self) -> list[dict]:
         hosts = []
         cluster_map = self._cluster_map()
+        cluster_refs = getattr(self, "_cluster_refs", {})
+        # vCenter instanceUuid: second half of the vSphere Client object URN
+        # (deep links to a cluster page). Read once per sync; sync_service
+        # stores it on the platform.
+        try:
+            self.instance_uuid = self.si.content.about.instanceUuid or ""
+        except Exception:
+            self.instance_uuid = ""
         for h in self._get_objects([vim.HostSystem]):
             try:
                 summary = h.summary
@@ -367,6 +378,7 @@ class VMwareCollector:
                     "disk_total_gb": round(disk_total, 1),
                     "disk_used_gb": round(disk_total - disk_free, 1),
                     "cluster": cluster,
+                    "cluster_ref": cluster_refs.get(h._moId) or None,
                     "status": "online" if summary.runtime.connectionState == "connected" else "offline",
                     "last_boot": getattr(summary.runtime, "bootTime", None),
                 }

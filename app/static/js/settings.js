@@ -18,7 +18,8 @@ const Settings = {
       '<td>' + App.esc(u.full_name || '—') + '</td>' +
       '<td>' + App.esc(u.email || '—') + '</td>' +
       '<td>' + roleBadge(u.role) + '</td>' +
-      '<td>' + (u.is_ldap ? 'LDAP/AD' : t('st2.local','Lokal')) + '</td>' +
+      '<td>' + (u.is_ldap ? 'LDAP/AD' : u.auth_source === 'sso'
+        ? '<span class="badge text-bg-light border"><i class="bi bi-shield-lock"></i> SSO</span>' : t('st2.local','Lokal')) + '</td>' +
       '<td class="small">' + App.fmtDate(u.last_login) + '</td>' +
       '<td>' + (u.is_active
         ? '<span class="badge text-bg-success">' + t('ag.active','Aktif') + '</span>'
@@ -642,6 +643,92 @@ const Settings = {
     Settings.vdMsg(true, t('vd2.started', 'Başladı; durum burada güncellenir.'));
     Settings.loadVuln();
   },
+
+  /* ---------- Single sign-on (OpenID Connect, phase 176) ---------- */
+  SSO_FIELDS: {issuer: 'ssoIssuer', client_id: 'ssoClientId', redirect_uri: 'ssoRedirect',
+               scopes: 'ssoScopes', button_label: 'ssoLabel', username_claim: 'ssoUserClaim',
+               groups_claim: 'ssoGroupsClaim', admin_groups: 'ssoAdminGroups',
+               operator_groups: 'ssoOperatorGroups', viewer_groups: 'ssoViewerGroups',
+               default_role: 'ssoDefaultRole'},
+  SSO_SWITCHES: {enabled: 'ssoEnabled', local_collapsed: 'ssoLocalCollapsed',
+                 logout_idp: 'ssoLogoutIdp', link_local: 'ssoLinkLocal'},
+
+  ssoCallback() { return location.origin + '/auth/sso/callback'; },
+
+  ssoFill(c) {
+    Object.entries(Settings.SSO_FIELDS).forEach(([k, id]) => {
+      document.getElementById(id).value = c[k] == null ? '' : c[k];
+    });
+    Object.entries(Settings.SSO_SWITCHES).forEach(([k, id]) => {
+      document.getElementById(id).checked = !!c[k];
+    });
+    // The browser's own address is what users open - better than what the
+    // server sees behind a reverse proxy.
+    const r = document.getElementById('ssoRedirect');
+    if (!r.value) r.value = Settings.ssoCallback();
+    const sec = document.getElementById('ssoSecret');
+    sec.value = '';
+    sec.placeholder = c.has_secret ? t('sso.secretSaved', '•••••• kayıtlı — değiştirmek için yazın') : t('sso.secretNone', 'yok (public client)');
+    document.getElementById('ssoClearWrap').classList.toggle('d-none', !c.has_secret);
+    document.getElementById('ssoClearSecret').checked = false;
+    document.getElementById('ssoUsersInfo').textContent = c.sso_users
+      ? t('sso.usersN', 'SSO ile açılmış kullanıcı: {n}').replace('{n}', c.sso_users) : '';
+  },
+
+  async loadSso() {
+    let c;
+    try { c = await App.api('/api/admin/sso'); } catch (e) { return; }
+    Settings.ssoFill(c);
+  },
+
+  async ssoSave() {
+    const body = {};
+    Object.entries(Settings.SSO_FIELDS).forEach(([k, id]) => { body[k] = document.getElementById(id).value.trim(); });
+    Object.entries(Settings.SSO_SWITCHES).forEach(([k, id]) => { body[k] = document.getElementById(id).checked; });
+    const sec = document.getElementById('ssoSecret').value.trim();
+    if (sec) body.client_secret = sec;
+    if (document.getElementById('ssoClearSecret').checked) body.clear_secret = true;
+    const msg = document.getElementById('ssoMsg');
+    let c;
+    try { c = await App.api('/api/admin/sso', {method: 'PUT', body}); } catch (e) { msg.textContent = ''; return; }
+    Settings.ssoFill(c);
+    msg.className = 'ms-2 small text-success';
+    msg.textContent = c.enabled ? t('sso.savedOn', 'Kaydedildi — giriş sayfasında SSO düğmesi görünür.')
+                                : t('sso.savedOff', 'Kaydedildi (SSO kapalı).');
+  },
+
+  async ssoTest() {
+    const box = document.getElementById('ssoTestResult');
+    const btn = document.getElementById('ssoTestBtn');
+    box.classList.remove('d-none');
+    box.className = 'sso-test';
+    box.textContent = t('common.loading', 'Yükleniyor…');
+    btn.disabled = true;
+    let r;
+    try {
+      r = await App.api('/api/admin/sso/test', {method: 'POST', body: {issuer: document.getElementById('ssoIssuer').value.trim()}});
+    } catch (e) { box.classList.add('d-none'); btn.disabled = false; return; }
+    btn.disabled = false;
+    if (!r.ok) {
+      box.className = 'sso-test is-bad';
+      box.innerHTML = '<i class="bi bi-x-circle"></i> ' + App.esc(r.error || '');
+      return;
+    }
+    const li = (ok, txt) => '<div><i class="bi bi-' + (ok ? 'check-circle text-success' : 'exclamation-triangle text-warning') + '"></i> ' + txt + '</div>';
+    box.className = 'sso-test is-ok';
+    box.innerHTML =
+      li(true, t('sso.tDisc', 'Discovery belgesi okundu') + ' — <code>' + App.esc(r.issuer) + '</code>') +
+      (r.issuer_matches ? '' : li(false, t('sso.tIssuer', 'Belgedeki issuer girilen adresle aynı değil; belgedekini kullanın.'))) +
+      li(r.keys > 0, t('sso.tKeys', 'İmza anahtarı: {n}').replace('{n}', r.keys)) +
+      li(!!r.userinfo_endpoint, 'userinfo: ' + (r.userinfo_endpoint ? t('sso.tYes', 'var') : t('sso.tNo', 'yok'))) +
+      li(!!r.end_session_endpoint, t('sso.tLogout', 'Sağlayıcıdan çıkış') + ': ' + (r.end_session_endpoint ? t('sso.tYes', 'var') : t('sso.tNo', 'yok')));
+  },
+
+  ssoCopy() {
+    const v = document.getElementById('ssoRedirect').value;
+    try { navigator.clipboard.writeText(v); App.toast(t('sso.copied', 'Kopyalandı')); }
+    catch (e) { document.getElementById('ssoRedirect').select(); }
+  },
 };
 
 Settings.loadUsers();
@@ -653,5 +740,6 @@ Settings.loadSources();
 Settings.loadUnverified();
 Settings.loadBundleMark();
 Settings.loadCa();
+Settings.loadSso();
 document.getElementById('auditSearch').addEventListener('input', App.debounce(() => Settings.loadAudit(), 300));
 document.getElementById('auditAction').addEventListener('change', () => Settings.loadAudit());

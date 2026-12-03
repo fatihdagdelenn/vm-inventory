@@ -23,21 +23,53 @@
       <h1 class="h4 mt-2 mb-0" data-i18n="app.fullName">VM Envanter Yönetim Sistemi</h1>
       <p class="text-muted small">VMware vCenter &amp; Proxmox VE</p>
     </div>
+    {% set sso_msgs = {
+      'disabled':  ('login.sso.disabled', 'Tek oturum açma kapalı.'),
+      'provider':  ('login.sso.provider', 'Kimlik sağlayıcıya ulaşılamadı ya da istek reddedildi.'),
+      'discovery': ('login.sso.provider', 'Kimlik sağlayıcıya ulaşılamadı ya da istek reddedildi.'),
+      'idp':       ('login.sso.idp', 'Kimlik sağlayıcı girişi iptal etti ya da reddetti.'),
+      'state':     ('login.sso.state', 'Oturum açma isteğinin süresi doldu; tekrar deneyin.'),
+      'token':     ('login.sso.token', 'Kimlik sağlayıcının yanıtı doğrulanamadı.'),
+      'claims':    ('login.sso.claims', 'Kimlik sağlayıcı kullanıcı adını göndermedi.'),
+      'conflict':  ('login.sso.conflict', 'Bu kullanıcı adıyla yerel bir hesap var; yöneticinize başvurun.'),
+      'norole':    ('login.sso.norole', 'Hesabınız bu uygulamaya erişim verilen bir grupta değil.'),
+      'inactive':  ('login.sso.inactive', 'Hesabınız pasif.'),
+    } %}
     {% if error %}
     <div class="alert alert-danger py-2 small">
       <i class="bi bi-exclamation-triangle"></i> <span data-i18n="login.bad">Kullanıcı adı veya parola hatalı.</span>
     </div>
     {% endif %}
-    <form method="post" action="/login">
+    {% if sso_error %}
+    {% set m = sso_msgs.get(sso_error, ('login.sso.provider', 'Kimlik sağlayıcıya ulaşılamadı ya da istek reddedildi.')) %}
+    <div class="alert alert-danger py-2 small">
+      <i class="bi bi-shield-exclamation"></i> <span data-i18n="{{ m[0] }}">{{ m[1] }}</span>
+      <div class="login-sso-hint" data-i18n="login.sso.hint">Ayrıntı: Yönetim → Denetim Kayıtları.</div>
+    </div>
+    {% endif %}
+    {% if sso.enabled %}
+    <a href="/auth/sso/login" class="btn btn-primary w-100 login-sso-btn">
+      <i class="bi bi-shield-lock"></i>
+      {% if sso.label %}<span>{{ sso.label }}</span>{% else %}<span data-i18n="login.sso.button">Tek oturum açma (SSO) ile giriş</span>{% endif %}
+    </a>
+    <div class="login-or"><span data-i18n="login.or">veya</span></div>
+    {% set folded = sso.local_collapsed and not error %}
+    {% if folded %}
+    <button type="button" class="btn btn-link btn-sm w-100 login-local-toggle" id="btnLocal"
+            onclick="document.getElementById('localForm').classList.remove('d-none'); this.remove(); document.querySelector('#localForm input').focus();">
+      <i class="bi bi-person"></i> <span data-i18n="login.local">Yerel hesapla giriş</span></button>
+    {% endif %}
+    {% endif %}
+    <form method="post" action="/login" id="localForm" class="{{ 'd-none' if (sso.enabled and folded) else '' }}">
       <div class="mb-3">
         <label class="form-label" data-i18n="login.user">Kullanıcı adı</label>
-        <input type="text" name="username" class="form-control" required autofocus autocomplete="username">
+        <input type="text" name="username" class="form-control" required {{ '' if sso.enabled else 'autofocus' }} autocomplete="username">
       </div>
       <div class="mb-4">
         <label class="form-label" data-i18n="login.pass">Parola</label>
         <input type="password" name="password" class="form-control" required autocomplete="current-password">
       </div>
-      <button type="submit" class="btn btn-primary w-100" data-i18n="login.submit">Giriş yap</button>
+      <button type="submit" class="btn {{ 'btn-outline-primary' if sso.enabled else 'btn-primary' }} w-100" data-i18n="login.submit">Giriş yap</button>
     </form>
   </div>
 <script src="/static/js/i18n.js?v={{ asset_version }}"></script>

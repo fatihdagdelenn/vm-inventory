@@ -50,6 +50,17 @@ const VMs = {
            '<div style="width:' + pct + '%"></div></div>';
   },
 
+  /** Cluster name opens the cluster's management UI in a new tab (phase 176:
+   *  address from Cluster visibility -> link, else derived from the platform);
+   *  the rest of the cell still filters by cluster. */
+  clusterCell(v) {
+    if (!v.cluster) return '—';
+    if (!v.cluster_url) return App.esc(v.cluster);
+    return '<a class="ext-link cl-link" href="' + App.esc(v.cluster_url) + '" target="_blank" rel="noopener noreferrer" title="' +
+      App.esc(t('cl.openUi', 'Cluster arayüzünü aç') + ': ' + v.cluster_url) + '">' + App.esc(v.cluster) +
+      '<i class="bi bi-box-arrow-up-right"></i></a>';
+  },
+
   /** Value + usage bar (+ optional extra) on ONE line, so every row keeps
    *  the same height; the value column is fixed-width so bars line up. */
   valBar(value, bar, extra = '') {
@@ -149,7 +160,7 @@ const VMs = {
                            t('vm.multiDisk', 'Bu VM\'de birden fazla disk var — ayrıntı için tıklayın') +
                            '">' + v.disks.length + ' <i class="bi bi-hdd-stack"></i></span>' : '') + '</td>' +
           '<td data-col="host" class="small"' + VMs.ff('host', v.host) + '>' + App.esc(v.host || '—') + '</td>' +
-          '<td data-col="cluster" class="small"' + VMs.ff('cluster', v.cluster && '=' + v.cluster) + '>' + App.esc(v.cluster || '—') + '</td>' +
+          '<td data-col="cluster" class="small"' + VMs.ff('cluster', v.cluster && '=' + v.cluster) + '>' + VMs.clusterCell(v) + '</td>' +
           '<td data-col="pool" class="small"' + VMs.ff('pool', v.pool) + '>' + App.esc(v.pool || '—') + '</td>' +
           '<td data-col="folder" class="small"' + VMs.ff('folder', v.folder) + '>' + App.esc(v.folder || '—') + '</td>' +
           '<td data-col="vlan"' + VMs.ff('vlan', (v.vlans || '').split(',')[0]) + '>' + App.esc(v.vlans || '—') + '</td>' +
@@ -670,7 +681,7 @@ const VMs = {
     const tips = [
       t('vh.t.chips', 'Durum / Platform / OS / Eksikler / Kullanım menüleri çoklu seçimlidir: aynı menüdekiler VEYA (Çalışan + Kapalı = status:running,stopped), farklı menüler VE ile birleşir. ⊘ simgesi veya Shift+tık hariç tutar (kırmızı); tekrar tıklayınca kalkar. Menü düğmesi seçimi özetler.'),
       t('vh.t.counts', 'Menülerdeki sayı, o seçeneğin tek başına kaç VM döndürdüğüdür.'),
-      t('vh.t.cells', 'Tablodaki Host, Cluster, Pool, Klasör ve VLAN hücrelerine tıklamak o değeri filtre olarak ekler.'),
+      t('vh.t.cells', 'Tablodaki Host, Pool, Klasör ve VLAN hücrelerine tıklamak o değeri filtre olarak ekler. Cluster adı cluster\'ın yönetim arayüzünü açar; hücrenin boş kısmına tıklamak cluster\'ı filtreler.'),
       t('vh.t.saved', 'Yer imi simgesi: sık kullandığınız sorguyu (sıralamasıyla) hesabınıza kaydeder; her cihazdan erişilir.'),
       t('vh.t.url', 'Sorgu ve sıralama adres çubuğundadır — linki paylaşabilirsiniz. / tuşu arama kutusuna odaklanır.'),
       t('vh.t.hidden', 'Gizli cluster\'lardaki VM\'ler listelenmez. Hangi cluster\'ların gizli olduğu üst çubuktaki Cluster\'lar düğmesinden yönetilir (herkes için). Cluster menüsünden ya da sorguda cluster: ile seçilen cluster gizli olsa da listelenir; Gelişmiş\'teki "Gizli cluster\'ları dahil et" hepsini katar.'),
