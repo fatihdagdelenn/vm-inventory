@@ -304,6 +304,8 @@ const I18N = {
     'vm.cellFilterTip': 'Filter by this value · Shift: exclude', 'vm.colResize': 'Drag: width · Double-click: auto',
     'vm.colResetWidths': 'Reset column widths',
     'vm.density': 'Row height', 'vm.densityCompact': 'Compact', 'vm.densityComfortable': 'Comfortable',
+    'vm.colDragTip': 'Click: sort \u00b7 Drag: move', 'vm.colOrderHint': 'Show / hide \u00b7 drag to reorder',
+    'vm.colFixed': 'First column is fixed', 'vm.colDragMenu': 'Drag to move', 'vm.colResetOrder': 'Reset column order',
     // phase 176: cluster UI links, device clone, single sign-on
     'cl.openUi': 'Open the cluster UI',
     'cv.editUrl': 'Change the UI address',

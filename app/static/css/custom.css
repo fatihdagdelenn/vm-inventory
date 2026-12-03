@@ -1657,3 +1657,18 @@ html.theme-dark .vu-cell .vu-kevmore { color: #ff8a80; }
 /* Form hints follow the app theme (Bootstrap's --bs-secondary-color is not
    themed here, so .form-text was near-invisible on dark panels). */
 html.theme-dark .form-text { color: var(--text-muted); }
+
+/* VM table column order (phase 177): drag a header or a Columns-menu row */
+#vmTable thead th[draggable="true"] { cursor: grab; }
+#vmTable thead th.col-dragging { opacity: .45; }
+#vmTable thead th.drop-before { box-shadow: inset 3px 0 0 var(--accent); }
+#vmTable thead th.drop-after { box-shadow: inset -3px 0 0 var(--accent); }
+#colChooser .col-item { display: flex; align-items: center; gap: .1rem; padding: 2px 2px 2px 1.6em; margin: 0; border-radius: 4px; }
+#colChooser .col-item .form-check-label { flex: 1; cursor: pointer; }
+#colChooser .col-item[draggable="true"]:hover { background: rgba(100,116,139,.08); }
+#colChooser .col-grip { color: var(--text-muted); cursor: grab; opacity: .5; font-size: .85rem; }
+#colChooser .col-item:hover .col-grip { opacity: 1; }
+#colChooser .col-grip-fixed { color: var(--text-muted); opacity: .45; font-size: .75rem; }
+#colChooser .col-item.col-dragging { opacity: .4; }
+#colChooser .col-item.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
+#colChooser .col-item.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }

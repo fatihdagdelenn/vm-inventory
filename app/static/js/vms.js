@@ -172,6 +172,7 @@ const VMs = {
           '<td data-col="uptime" class="small text-nowrap">' + App.fmtUptime(v.last_boot) + '</td></tr>';
       }).join('');
     }
+    VMs.applyOrder();
     VMs.applyCols();
     VMs.fitScroll();
     document.getElementById('vmCount').textContent =
@@ -908,6 +909,167 @@ const VMs = {
     this.applyWidths();
   },
 
+  /* ---------- Column order (phase 177) ----------
+   * Headers are dragged to a new place (HTML5 drag and drop, the scroll box
+   * scrolls when the pointer nears its edge); the Columns menu list can be
+   * dragged too, which is easier for far moves. The VM name stays first (it
+   * is the sticky column). Saved per browser like visibility and widths. */
+  ORDER_KEY: 'vmColOrder',
+
+  /** Current order of column ids: name first, then the saved order; columns
+   *  added by a later version slot in after their default predecessor. */
+  colOrder() {
+    const def = VMs._defOrder || VMs.allCols().map(c => c.id);
+    let saved = [];
+    try { saved = JSON.parse(localStorage.getItem(VMs.ORDER_KEY) || '[]') || []; } catch (e) { saved = []; }
+    if (!Array.isArray(saved)) saved = [];
+    saved = saved.filter((k, i) => def.includes(k) && k !== 'name' && saved.indexOf(k) === i);
+    def.forEach((k, i) => {
+      if (k === 'name' || saved.includes(k)) return;
+      const prev = def.slice(0, i).reverse().find(p => saved.includes(p));
+      saved.splice(prev ? saved.indexOf(prev) + 1 : 0, 0, k);
+    });
+    return ['name'].concat(saved);
+  },
+
+  hasCustomOrder() {
+    try { return !!localStorage.getItem(VMs.ORDER_KEY); } catch (e) { return false; }
+  },
+
+  saveOrder(order) {
+    const def = VMs._defOrder || [];
+    try {
+      if (order.join(',') === def.join(',')) localStorage.removeItem(VMs.ORDER_KEY);
+      else localStorage.setItem(VMs.ORDER_KEY, JSON.stringify(order.filter(k => k !== 'name')));
+    } catch (e) { /* ignore */ }
+  },
+
+  /** Put header and body cells in the saved order (rows without the name
+   *  cell - empty / loading messages - are left alone). */
+  applyOrder() {
+    const order = VMs.colOrder();
+    document.querySelectorAll('#vmTable thead tr, #vmBody tr').forEach(row => {
+      const cells = {};
+      row.querySelectorAll(':scope > [data-col]').forEach(c => { cells[c.dataset.col] = c; });
+      if (!cells.name) return;
+      order.forEach(k => { if (cells[k]) row.appendChild(cells[k]); });
+    });
+  },
+
+  /** Move column `key` before / after `target`, save, re-apply. */
+  moveCol(key, target, after) {
+    if (!key || key === 'name' || key === target) return;
+    const order = VMs.colOrder().filter(k => k !== key);
+    let i = order.indexOf(target);
+    if (i < 0) return;
+    if (after) i += 1;
+    order.splice(Math.max(1, i), 0, key);
+    VMs.saveOrder(order);
+    VMs.applyOrder();
+    VMs.applyWidths();
+    VMs.buildColChooser();
+  },
+
+  resetOrder() {
+    try { localStorage.removeItem(VMs.ORDER_KEY); } catch (e) { /* ignore */ }
+    VMs.applyOrder();
+    VMs.applyWidths();
+    VMs.buildColChooser();
+  },
+
+  /** Drag and drop on the header cells. */
+  initColDrag() {
+    const scroll = document.getElementById('vmScroll');
+    const clear = () => document.querySelectorAll('#vmTable thead th.drop-before, #vmTable thead th.drop-after, #vmTable thead th.col-dragging')
+      .forEach(x => x.classList.remove('drop-before', 'drop-after', 'col-dragging'));
+    document.querySelectorAll('#vmTable thead th[data-col]').forEach(th => {
+      if (th.dataset.col === 'name') return;
+      th.draggable = true;
+      th.title = t('vm.colDragTip', 'Tıkla: sırala · Sürükle: yerini değiştir');
+      th.addEventListener('dragstart', e => {
+        // a drag that starts on the resize handle is a resize, not a move
+        if (document.body.classList.contains('col-resizing') || e.target.closest('.col-resizer')) {
+          e.preventDefault(); return;
+        }
+        VMs._dragCol = th.dataset.col;
+        th.classList.add('col-dragging');
+        e.dataTransfer.effectAllowed = 'move';
+        try { e.dataTransfer.setData('text/plain', th.dataset.col); } catch (err) { /* ignore */ }
+      });
+      th.addEventListener('dragend', () => { VMs._dragCol = null; clear(); });
+    });
+    const head = document.querySelector('#vmTable thead');
+    head.addEventListener('dragover', e => {
+      if (!VMs._dragCol) return;
+      const th = e.target.closest('th[data-col]');
+      if (!th || th.dataset.col === VMs._dragCol) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      const r = th.getBoundingClientRect();
+      const after = th.dataset.col === 'name' || e.clientX > r.left + r.width / 2;
+      document.querySelectorAll('#vmTable thead th.drop-before, #vmTable thead th.drop-after')
+        .forEach(x => { if (x !== th) x.classList.remove('drop-before', 'drop-after'); });
+      th.classList.toggle('drop-after', after);
+      th.classList.toggle('drop-before', !after);
+    });
+    head.addEventListener('drop', e => {
+      if (!VMs._dragCol) return;
+      const th = e.target.closest('th[data-col]');
+      e.preventDefault();
+      if (th && th.dataset.col !== VMs._dragCol) {
+        const r = th.getBoundingClientRect();
+        const after = th.dataset.col === 'name' || e.clientX > r.left + r.width / 2;
+        VMs.moveCol(VMs._dragCol, th.dataset.col, after);
+      }
+      VMs._dragCol = null; clear();
+    });
+    // Far columns: scroll the box while the pointer is near its left / right edge
+    if (scroll) scroll.addEventListener('dragover', e => {
+      if (!VMs._dragCol) return;
+      const r = scroll.getBoundingClientRect();
+      const edge = 70;
+      if (e.clientX < r.left + edge) scroll.scrollLeft -= Math.ceil((r.left + edge - e.clientX) / 3);
+      else if (e.clientX > r.right - edge) scroll.scrollLeft += Math.ceil((e.clientX - (r.right - edge)) / 3);
+    });
+  },
+
+  /** Drag and drop inside the Columns menu list. */
+  initChooserDrag(box) {
+    const clear = () => box.querySelectorAll('.col-item').forEach(x => x.classList.remove('drop-before', 'drop-after', 'col-dragging'));
+    box.querySelectorAll('.col-item[draggable="true"]').forEach(it => {
+      it.addEventListener('dragstart', e => {
+        VMs._menuDrag = it.dataset.col;
+        it.classList.add('col-dragging');
+        e.dataTransfer.effectAllowed = 'move';
+        try { e.dataTransfer.setData('text/plain', it.dataset.col); } catch (err) { /* ignore */ }
+      });
+      it.addEventListener('dragend', () => { VMs._menuDrag = null; clear(); });
+    });
+    if (box._dragInit) return;              // the box survives rebuilds: listeners once
+    box._dragInit = true;
+    box.addEventListener('dragover', e => {
+      if (!VMs._menuDrag) return;
+      const it = e.target.closest('.col-item');
+      if (!it || it.dataset.col === VMs._menuDrag) return;
+      e.preventDefault();
+      const r = it.getBoundingClientRect();
+      const after = it.dataset.col === 'name' || e.clientY > r.top + r.height / 2;
+      box.querySelectorAll('.col-item').forEach(x => { if (x !== it) x.classList.remove('drop-before', 'drop-after'); });
+      it.classList.toggle('drop-after', after);
+      it.classList.toggle('drop-before', !after);
+    });
+    box.addEventListener('drop', e => {
+      if (!VMs._menuDrag) return;
+      e.preventDefault();
+      const it = e.target.closest('.col-item');
+      if (it && it.dataset.col !== VMs._menuDrag) {
+        const r = it.getBoundingClientRect();
+        VMs.moveCol(VMs._menuDrag, it.dataset.col, it.dataset.col === 'name' || e.clientY > r.top + r.height / 2);
+      }
+      VMs._menuDrag = null; clear();
+    });
+  },
+
   /** Menüyü kur (her kolon için onay kutusu). */
   buildColChooser() {
     const box = document.getElementById('colChooser');
@@ -923,15 +1085,28 @@ const VMs = {
         dBtn('compact', 'bi-list', t('vm.densityCompact', 'Sıkı')) +
         dBtn('comfortable', 'bi-view-list', t('vm.densityComfortable', 'Rahat')) +
       '</div><div class="dropdown-divider"></div>' +
-      this.allCols().map(c =>
-      '<div class="form-check">' +
-        '<input class="form-check-input" type="checkbox" id="col_' + c.id + '" ' +
-          (hidden.has(c.id) ? '' : 'checked') + ' onchange="VMs.toggleCol(\'' + c.id + '\', this.checked)">' +
-        '<label class="form-check-label small" for="col_' + c.id + '">' + c.label + '</label>' +
-      '</div>').join('') +
+      '<div class="small text-muted mb-1">' + t('vm.colOrderHint', 'Göster / gizle · sürükleyerek sırala') + '</div>' +
+      (() => {
+        const byId = {};
+        this.allCols().forEach(c => { byId[c.id] = c; });
+        return this.colOrder().filter(k => byId[k]).map(k => {
+          const c = byId[k], fixed = k === 'name';
+          return '<div class="form-check col-item" data-col="' + k + '"' + (fixed ? '' : ' draggable="true"') + '>' +
+            '<input class="form-check-input" type="checkbox" id="col_' + c.id + '" ' +
+              (hidden.has(c.id) ? '' : 'checked') + ' onchange="VMs.toggleCol(\'' + c.id + '\', this.checked)">' +
+            '<label class="form-check-label small" for="col_' + c.id + '">' + c.label + '</label>' +
+            '<i class="bi ' + (fixed ? 'bi-pin-angle col-grip-fixed' : 'bi-grip-vertical col-grip') + '" title="' +
+              App.esc(fixed ? t('vm.colFixed', 'İlk sütun sabit') : t('vm.colDragMenu', 'Sürükleyerek taşı')) + '"></i>' +
+          '</div>';
+        }).join('');
+      })() +
       '<div class="dropdown-divider"></div>' +
-      '<button type="button" class="btn btn-link btn-sm p-0 small" onclick="VMs.resetWidths()">' +
-        '<i class="bi bi-arrows-angle-contract"></i> ' + t('vm.colResetWidths', 'Sütun genişliklerini sıfırla') + '</button>';
+      '<button type="button" class="btn btn-link btn-sm p-0 small d-block" onclick="VMs.resetWidths()">' +
+        '<i class="bi bi-arrows-angle-contract"></i> ' + t('vm.colResetWidths', 'Sütun genişliklerini sıfırla') + '</button>' +
+      '<button type="button" class="btn btn-link btn-sm p-0 small d-block mt-1" onclick="VMs.resetOrder()"' +
+        (this.hasCustomOrder() ? '' : ' disabled') + '>' +
+        '<i class="bi bi-arrow-counterclockwise"></i> ' + t('vm.colResetOrder', 'Sütun sırasını sıfırla') + '</button>';
+    this.initChooserDrag(box);
   },
 
   /** Bir kolonu aç/kapat, kaydet, uygula. */
@@ -1215,7 +1390,10 @@ const VMs = {
   }, true);
 
   // Sıralanabilir başlıklar
+  VMs._defOrder = VMs.allCols().map(c => c.id);   // template order = default column order
+  VMs.applyOrder();
   VMs.initResizers();
+  VMs.initColDrag();
   window.addEventListener('resize', App.debounce(() => VMs.fitScroll(), 150));
   document.querySelectorAll('#vmTable th.sortable').forEach(th => {
     th.style.cursor = 'pointer';

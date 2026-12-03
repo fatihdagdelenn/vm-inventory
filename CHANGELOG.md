@@ -30,6 +30,17 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 Phases after v1.9.0 (phase 173 →; internal v1.9.1 →).
 
+### ↔️ Reorder Virtual Machines columns by drag and drop (phase 177)
+- Asked: with many columns, Cluster ended up far to the right.
+- **Drag a header** to a new place; a blue line shows where it lands. Near
+  the left / right edge the scroll box scrolls, so a column from the far end
+  can be brought to the front in one move. The VM name stays first (sticky
+  column); clicking a header still sorts and the resize handle still resizes.
+- The **Columns** menu lists columns in table order and its rows can be
+  dragged too (grip icon); **Reset column order** returns to the default.
+- Saved per browser (`localStorage vmColOrder`) like visibility and widths;
+  columns added by a later version appear next to their default neighbour.
+
 ### 🔐 Single sign-on, cluster UI links, device clone (phase 176)
 - **Single sign-on (OpenID Connect)** — Keycloak, Microsoft Entra ID, ADFS,
   Authentik or any provider with a discovery document. Administration →
