@@ -105,9 +105,11 @@ ds_specs = [
 ]
 datastores = []
 for name, plat, typ, node, shared, cap, used in ds_specs:
+    want = {"vmfs-dmz": "esx-dmz", "nfs-backup-east": "esx-", "iso-library": "esx-"}.get(name, "esx-e0" if plat is vc else "pve-")
+    mounts = [node] if node else [spec[0] for spec in host_specs if spec[0].startswith(want)]
     datastores.append(Datastore(platform_id=plat.id, name=name, type=typ, node=node, shared=shared,
                      capacity_gb=cap, used_gb=used, free_gb=cap - used,
-                     host_count=1 if node else (6 if plat is vc else 3), vm_count=0, status="ok"))
+                     host_count=len(mounts), host_names=",".join(mounts), vm_count=0, status="ok"))
 db.add_all(datastores)
 VLANS = {"110": "PG-App-110", "120": "PG-DB-120", "130": "PG-Web-130", "200": "PG-DMZ-200"}
 for vlan, pg in VLANS.items():

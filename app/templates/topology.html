@@ -1,66 +1,37 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="topo-wrap">
-  <!-- Üst araç çubuğu: arama + eylemler -->
-  <div class="topo-toolbar">
-    <div class="search-box topo-search">
-      <i class="bi bi-search"></i>
-      <input type="text" id="topoSearch" class="form-control"
-             data-i18n-ph="tp.searchPh" placeholder="VM adı ara → haritada bul ve odaklan…" autocomplete="off">
-      <div id="topoSuggest" class="topo-suggest d-none"></div>
+<div class="tp" id="tp">
+  <div class="tp-bar">
+    <div class="tp-search"><i class="bi bi-search"></i>
+      <input type="text" id="tpQ" class="form-control form-control-sm" autocomplete="off" spellcheck="false"
+             data-i18n-ph="tp.searchPh" placeholder="VM, IP, host, datastore, VLAN ara…">
+      <div id="tpSug" class="tp-sug d-none"></div></div>
+    <select id="tpPlat" class="form-select form-select-sm tp-sel d-none" data-i18n-title="tp.platform" title="Platform"></select>
+    <div class="tp-color"><label for="tpColor" data-i18n="tp.colorBy">Renk</label>
+      <select id="tpColor" class="form-select form-select-sm tp-sel"></select></div>
+    <div class="btn-group btn-group-sm" role="group">
+      <button class="btn btn-outline-secondary" id="tpTiles" data-i18n-title="tp.tilesT" title="VM'ler kutucuk olarak"><i class="bi bi-grid-3x3-gap-fill"></i></button>
+      <button class="btn btn-outline-secondary" id="tpNames" data-i18n-title="tp.namesT" title="VM'ler adlarıyla"><i class="bi bi-card-text"></i></button></div>
+    <button class="btn btn-sm btn-outline-secondary ms-auto" id="tpIssues"></button>
+    <button class="btn btn-sm btn-outline-secondary" id="tpFull" data-i18n-title="tp.full" title="Tam ekran"><i class="bi bi-fullscreen"></i></button>
+    <span class="tp-live" id="tpLive" data-i18n-title="tp.liveT" title="Senkron bitince harita kendiliğinden yenilenir"><i></i></span>
+  </div>
+  <div class="tp-stage" id="tpStage" tabindex="0">
+    <div class="tp-world" id="tpWorld"></div>
+    <div class="tp-tip d-none" id="tpTip"></div>
+    <div class="tp-dock">
+      <div class="tp-zoom">
+        <button id="tpIn" data-i18n-title="tp.zoomIn" title="Yakınlaştır (+)"><i class="bi bi-plus-lg"></i></button>
+        <button id="tpOut" data-i18n-title="tp.zoomOut" title="Uzaklaştır (−)"><i class="bi bi-dash-lg"></i></button>
+        <button id="tpFit" data-i18n-title="tp.fit" title="Tümünü sığdır (0)"><i class="bi bi-arrows-angle-contract"></i></button></div>
+      <canvas class="tp-mini d-none" id="tpMini" width="200" height="130"></canvas>
+      <div class="tp-legend" id="tpLegend"></div>
     </div>
-    <button class="btn btn-sm btn-outline-secondary" id="topoExpandAll" data-i18n-title="tp.expandAllT" title="Tüm host'ların VM'lerini aç">
-      <i class="bi bi-arrows-angle-expand"></i> <span class="d-none d-lg-inline" data-i18n="tp.expandAll">Tümünü Aç</span></button>
-    <button class="btn btn-sm btn-outline-secondary" id="topoCollapseAll" data-i18n-title="tp.collapseT" title="Tüm VM'leri gizle">
-      <i class="bi bi-arrows-angle-contract"></i> <span class="d-none d-lg-inline" data-i18n="tp.collapse">Daralt</span></button>
-    <button class="btn btn-sm btn-outline-secondary" id="topoFit" data-i18n-title="tp.fit" title="Haritayı ekrana sığdır">
-      <i class="bi bi-aspect-ratio"></i></button>
-    <button class="btn btn-sm btn-outline-secondary" id="topoRelayout" data-i18n-title="tp.relayout" title="Yeniden yerleştir">
-      <i class="bi bi-diagram-2"></i></button>
-    <span class="topo-stats text-muted small ms-auto" id="topoStats"></span>
-    <span class="topo-live small" id="topoLive" data-i18n-title="tp.liveT" title="Canlı bağlantı durumu">
-      <i class="bi bi-circle-fill"></i> <span data-i18n="tp.connecting">bağlanıyor…</span></span>
+    <aside class="tp-panel" id="tpPanel"></aside>
+    <div class="tp-state" id="tpState"><div class="spinner-border text-primary"></div></div>
   </div>
-
-  <!-- Sol üst: Görünüm Filtreleri (katmanlar) — spaghetti efektini önler -->
-  <div class="topo-panel topo-filters">
-    <div class="topo-panel-title"><i class="bi bi-layers"></i> <span data-i18n="tp.viewFilters">Görünüm Filtreleri</span></div>
-    <label class="topo-switch"><input type="checkbox" id="lyHardware" checked disabled>
-      <span><i class="bi bi-hdd-network"></i> <span data-i18n="tp.hw">Donanım Hiyerarşisi</span></span></label>
-    <label class="topo-switch"><input type="checkbox" id="lyStorage">
-      <span><i class="bi bi-hdd-stack"></i> <span data-i18n="tp.storage">Depolama İlişkileri</span></span></label>
-    <label class="topo-switch"><input type="checkbox" id="lyNetwork">
-      <span><i class="bi bi-diagram-3"></i> <span data-i18n="tp.net">Ağ İlişkileri</span></span></label>
-    <label class="topo-switch"><input type="checkbox" id="lyFlow" checked>
-      <span><i class="bi bi-activity"></i> <span data-i18n="tp.flow">Hareketli kablolar</span></span></label>
-    <div class="topo-hint small text-muted" data-i18n="tp.lazyHint">VM'ler host'a tıklayınca yüklenir (lazy).</div>
-  </div>
-
-  <!-- Sağ alt: Lejant -->
-  <div class="topo-panel topo-legend">
-    <div class="topo-panel-title"><i class="bi bi-info-circle"></i> <span data-i18n="tp.legend">Lejant</span></div>
-    <div class="lg-row"><span class="lg-dot" style="background:#6366f1"></span> Platform</div>
-    <div class="lg-row"><span class="lg-dot" style="background:#0ea5e9"></span> Cluster</div>
-    <div class="lg-row"><i class="bi bi-hdd-network lg-ico" style="color:#2f81f7"></i> <span data-i18n="tp.lgHost">Host (sunucu, sınır=CPU yükü)</span></div>
-    <div class="lg-row"><i class="bi bi-database lg-ico" style="color:#f59e0b"></i> Datastore</div>
-    <div class="lg-row"><span class="lg-line"></span> <span data-i18n="tp.lgHostNet">Sunucular arası ağ</span></div>
-    <div class="lg-row"><span class="lg-line" style="border-top-color:#22c55e;border-top-style:dashed"></span> <span data-i18n="tp.lgVmOk">VM erişilebilir (agent)</span></div>
-    <div class="lg-row"><span class="lg-line" style="border-top-color:#ef4444;border-top-style:dashed"></span> <span data-i18n="tp.lgVmBad">VM erişilemiyor</span></div>
-    <div class="lg-row"><span class="lg-dot" style="background:#22c55e"></span> <span data-i18n="tp.lgVmRun">VM çalışıyor</span></div>
-    <div class="lg-row"><span class="lg-dot" style="background:#ef4444"></span> <span data-i18n="tp.lgVmStop">VM durmuş</span></div>
-    <div class="lg-row"><span class="lg-dot" style="background:#f59e0b"></span> <span data-i18n="tp.lgVmSusp">VM askıda</span></div>
-  </div>
-
-  <div id="topoLoading" class="topo-loading"><div class="spinner-border text-primary"></div>
-    <div class="mt-2 small text-muted" data-i18n="tp.loading">Topoloji yükleniyor…</div></div>
-  <div id="cy"></div>
 </div>
 {% endblock %}
 {% block scripts %}<script src="/static/js/clusters.js?v={{ asset_version }}"></script>
-
-<script src="/static/vendor/cytoscape/cytoscape.min.js"></script>
-<script src="/static/vendor/cytoscape/layout-base.js"></script>
-<script src="/static/vendor/cytoscape/cose-base.js"></script>
-<script src="/static/vendor/cytoscape/cytoscape-fcose.js"></script>
 <script src="/static/js/topology.js?v={{ asset_version }}"></script>
 {% endblock %}

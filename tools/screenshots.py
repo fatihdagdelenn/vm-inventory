@@ -123,6 +123,14 @@ def main():
         pg.wait_for_timeout(400)
         save(shot(pg), "vuln-data.png")
         pg.close()
+
+        pg = page(b, "dark")                                   # 10) topology (SSE: never networkidle)
+        pg.goto(BASE + "/topology", wait_until="domcontentloaded"); pg.wait_for_timeout(2000)
+        save(shot(pg), "topology.png")
+        pg.evaluate("Topo.select('h' + Topo.M.hosts.find(h => h.name.startsWith('esx-e02')).id, {fly: true})")
+        pg.wait_for_timeout(1000)
+        save(shot(pg), "topology-host.png")                    # 11) one host selected
+        pg.close()
         b.close()
 
 

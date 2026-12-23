@@ -24,7 +24,7 @@ class User(Base):
 
 
 class UserSetting(Base):
-    """Per-user UI settings (dashboard layout, topology positions...).
+    """Per-user UI settings (dashboard layout, VM columns...).
 
     Stored server-side so a user's layout follows the ACCOUNT instead of the
     browser: it survives rebuilds, browser cleanups and device changes.

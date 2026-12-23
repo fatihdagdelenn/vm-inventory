@@ -30,6 +30,34 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 Phases after v1.9.0 (phase 173 →; internal v1.9.1 →).
 
+### 🗺️ Topology page rebuilt (phase 180)
+- The old map drew a **ring between the hosts of a cluster that did not exist**
+  in the data, and a force layout that moved everything around. Both are gone.
+- Every cluster is now a zone read top to bottom: **networks (VLANs) → hosts
+  with all their VMs → shared datastores**. Hosts hang on a shared network line
+  and a shared storage line; wires run in lanes and never cross a card.
+- **Click** a host, VM, datastore, VLAN or cluster: its real connections light
+  up along the wires, the rest fades, a side panel lists what belongs to it.
+- **Impact**: a host shows how many running VMs it takes down and whether the
+  RAM in use fits on the others; a datastore shows the VMs that lose their disk;
+  each cluster has an **N+1** badge (does the RAM in use fit without the largest
+  host?).
+- **Colour VMs by** state, CPU, RAM, agent, OS support or vulnerabilities; the
+  legend counts and filters. Tiles or named VMs.
+- Search over VMs, IPs, hosts, datastores and VLANs; warnings list; platform
+  filter; minimap; full screen; keyboard (`/`, `+`, `-`, `0`, `Esc`); a link to
+  the selected object (`/topology#h12`).
+- Live refresh kept; a VM that changed host slides to its new place.
+- Fixed: "clusterless" hosts hidden in Clusters were still shown on the map.
+- One request instead of one per host. Measured with a fictional estate of 74
+  hosts and 2,644 VMs: 0.5 MB answer, about 60 ms to draw. Cytoscape and its
+  layout plug-ins (0.7 MB) are removed.
+- Limits: network lines come from the VMs' VLANs / bridges, not from switch
+  cabling (LLDP / CDP is not collected). N+1 compares memory in use only; CPU,
+  reservations and affinity rules are not considered. Node positions saved for
+  the old map are no longer used.
+- `tests/test_topology.py`; demo inventory datastores got mount lists.
+
 ### 🔔 Notifications (phase 179)
 - New tab **Administration → Notifications**: channels, rules, open alerts and
   a delivery log. No new dependency, nothing to add to `.env`.

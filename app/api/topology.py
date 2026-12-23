@@ -1,176 +1,142 @@
 """
-Topology (Infrastructure Topology Map) API.
-Returns the {nodes:[{data:{...}}], edges:[{data:{...}}]} shape Cytoscape.js
-expects. VM nodes load lazily (per host) to keep big environments fast.
+Topology API: the whole estate in ONE answer, only with relations the
+platforms really report:
+
+    network (VLAN) <- VM -> host -> datastore        host -> cluster -> platform
+
+The page draws everything from it, so selecting, searching and colouring need
+no further request. Hidden clusters are left out like on the other pages.
 """
 import json
 import asyncio
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from ..models import Platform, Host, VirtualMachine, Datastore
+from ..models import Platform, Host, VirtualMachine, Datastore, Network
+from ..core.host_hw import effective_hw, supplements_by_host
 from ..core.security import get_current_user
+from ..core.weblinks import host_ui_url
 from ..core import events
-from .clusters import hidden_cluster_names
+from .clusters import NONE_SENTINEL, hidden_cluster_names
 from .vms import _agent_state
 
 router = APIRouter(prefix="/api/topology", tags=["topology"])
 
-_NO_CLUSTER = "(bağımsız)"
+
+def _split(text) -> list:
+    """Comma-separated column -> values, first occurrence order, no repeats."""
+    return list(dict.fromkeys(t.strip() for t in (text or "").split(",") if t.strip()))
 
 
-def _host_node(h: Host, vm_count: int, cluster_id: str) -> dict:
-    ram_pct = (round(100 * (h.ram_used_mb or 0) / h.ram_total_mb)
-               if h.ram_total_mb else None)
-    return {"data": {
-        "id": f"h{h.id}", "label": h.name or f"host-{h.id}",
-        "type": "host", "parent": cluster_id, "db_id": h.id,
-        "status": h.status or "unknown",
-        "cpu_pct": round(h.cpu_usage_pct) if h.cpu_usage_pct is not None else None,
-        "ram_pct": ram_pct,
-        "vm_count": vm_count,
-        "cpu_cores": h.cpu_cores, "ram_total_mb": h.ram_total_mb,
-        "ip": h.mgmt_ip or "",
-        "cluster": h.cluster or _NO_CLUSTER,
-    }}
+def _pct(part, whole):
+    return round(100 * part / whole) if whole and part is not None else None
+
+
+def _iso(dt):
+    return dt.isoformat() + "Z" if dt else None
 
 
 @router.get("")
 def topology(db: Session = Depends(get_db), user=Depends(get_current_user)):
-    """Platform -> Cluster -> Host hierarchy (VMs are lazy; not here)."""
     hidden = set(hidden_cluster_names(db))
-    nodes, edges = [], []
+    platforms = {p.id: p for p in db.query(Platform).order_by(Platform.name).all()}
+    sups = supplements_by_host(db)
 
-    platforms = {p.id: p for p in db.query(Platform).all()}
-    for p in platforms.values():
-        nodes.append({"data": {
-            "id": f"p{p.id}", "label": p.name, "type": "platform",
-            "ptype": p.type or "", "collapsed": False}})
-
-    # VM count per host (single query)
-    vm_counts = dict(
-        db.query(VirtualMachine.host_id, func.count(VirtualMachine.id))
-          .filter(VirtualMachine.is_template == False)              # noqa: E712
-          .group_by(VirtualMachine.host_id).all())
-
-    seen_clusters = set()
-    cluster_hosts = {}          # cid -> [host node id, ...]  (for the inter-server network)
-    host_total = 0
-    for h in db.query(Host).all():
-        if h.platform_id not in platforms:
+    hosts, by_name = {}, {}
+    for h in db.query(Host).order_by(Host.name).all():
+        if h.platform_id not in platforms or (h.cluster or NONE_SENTINEL) in hidden:
             continue
-        cl = h.cluster or _NO_CLUSTER
-        if cl in hidden:
+        sup = sups.get(h.id)
+        hosts[h.id] = {
+            "id": h.id, "p": h.platform_id, "c": h.cluster or "", "name": h.name or f"host-{h.id}",
+            "ip": h.mgmt_ip or "", "status": h.status or "unknown",
+            "cpu": round(h.cpu_usage_pct) if h.cpu_usage_pct is not None else None,
+            "ram": _pct(h.ram_used_mb, h.ram_total_mb),
+            "cores": h.cpu_cores, "ram_mb": h.ram_total_mb, "ram_used": h.ram_used_mb,
+            "os": h.os_version or "", "hw": effective_hw(h, sup)["text"],
+            "url": host_ui_url(h, getattr(sup, "web_url", None)), "nics": []}
+        by_name[(h.platform_id, h.name)] = h.id
+
+    # Datastores: one entry per row (a local store repeats its name per node).
+    stores, ds_index = {}, {}
+    for d in db.query(Datastore).order_by(Datastore.name).all():
+        mounted = [by_name[k] for k in ((d.platform_id, n) for n in _split(d.host_names)) if k in by_name]
+        if not mounted and (d.platform_id, d.node) in by_name:
+            mounted = [by_name[(d.platform_id, d.node)]]
+        stores[d.id] = {"id": d.id, "p": d.platform_id, "name": d.name or "", "type": d.type or "",
+                        "shared": bool(d.shared), "cap": d.capacity_gb, "used": d.used_gb,
+                        "pct": _pct(d.used_gb, d.capacity_gb), "status": d.status or "",
+                        "hosts": set(mounted), "known": bool(mounted)}
+        ds_index.setdefault((d.platform_id, d.name), []).append(d.id)
+
+    # Networks: a VLAN is one node per platform; the port group / bridge name
+    # stands in when the platform gives no VLAN id.
+    vlan_names = {}
+    for n in db.query(Network).all():
+        if n.kind == "pnic":
+            hid = by_name.get((n.platform_id, n.host_name))
+            if hid:
+                hosts[hid]["nics"].append({"name": n.name or "", "speed": n.link_speed or ""})
+        elif n.vlan and n.name:
+            vlan_names.setdefault((n.platform_id, n.vlan), set()).add(n.name)
+
+    nets = {}
+
+    def net_ids(pid, vlans, names):
+        out = []
+        for kind, values in (("vlan", vlans), ("net", names if not vlans else [])):
+            for v in values:
+                key = f"{pid}:{kind}:{v}"
+                if key not in nets:
+                    known = sorted(vlan_names.get((pid, v), ())) if kind == "vlan" else [v]
+                    nets[key] = {"id": key, "p": pid, "vlan": v if kind == "vlan" else "", "names": known[:8]}
+                out.append(key)
+        return out
+
+    V = VirtualMachine
+    vms = []
+    rows = (db.query(V.id, V.platform_id, V.host_id, V.name, V.power_state, V.ip_addresses, V.ip_manual,
+                     V.guest_os, V.cpu_count, V.ram_mb, V.cpu_usage_pct, V.ram_usage_mb, V.datastore,
+                     V.vlans, V.networks, V.tools_status, V.support_status, V.vuln_status,
+                     V.vuln_open, V.vuln_kev, V.environment)
+            .filter(V.is_template.isnot(True), V.host_id.isnot(None)).order_by(V.name).all())
+    for v in rows:
+        if v.host_id not in hosts:
             continue
-        cid = f"c{h.platform_id}_{cl}"
-        if cid not in seen_clusters:
-            nodes.append({"data": {
-                "id": cid, "label": cl, "type": "cluster",
-                "parent": f"p{h.platform_id}"}})
-            seen_clusters.add(cid)
-        nodes.append(_host_node(h, vm_counts.get(h.id, 0), cid))
-        cluster_hosts.setdefault(cid, []).append(f"h{h.id}")
-        host_total += 1
+        on = v.power_state == "running"
+        ds_ids = []
+        for name in _split(v.datastore):
+            cand = ds_index.get((v.platform_id, name), [])
+            # same name on several nodes: the one mounted on this VM's host
+            hit = [i for i in cand if v.host_id in stores[i]["hosts"]] or (cand if len(cand) == 1 else [])
+            for i in hit[:1]:
+                ds_ids.append(i)
+                if not stores[i]["known"]:          # rows without a mount list: learn it from the VMs
+                    stores[i]["hosts"].add(v.host_id)
+        vms.append({
+            "id": v.id, "h": v.host_id, "n": v.name or f"vm-{v.id}", "s": v.power_state or "unknown",
+            "ip": (_split(v.ip_addresses) or _split(v.ip_manual) or [""])[0], "os": v.guest_os or "",
+            "c": v.cpu_count, "r": v.ram_mb,
+            "cu": round(v.cpu_usage_pct) if on and v.cpu_usage_pct is not None else None,
+            "ru": min(100, _pct(v.ram_usage_mb, v.ram_mb)) if on and v.ram_mb and v.ram_usage_mb is not None else None,
+            "ds": ds_ids, "nt": net_ids(v.platform_id, _split(v.vlans), _split(v.networks)),
+            "a": _agent_state(v.tools_status, platforms[v.platform_id].type or "") if v.platform_id in platforms else "none",
+            "sp": v.support_status or "", "vs": v.vuln_status or "", "vo": v.vuln_open or 0,
+            "vk": v.vuln_kev or 0, "env": v.environment or ""})
 
-    # Inter-server network links: ring the hosts within one cluster
-    # (tam mesh yerine N kenar → spaghetti olmaz; 2 host'ta tek kenar, 1'de yok).
-    for cid, hids in cluster_hosts.items():
-        n = len(hids)
-        if n < 2:
-            continue
-        for i in range(n if n > 2 else 1):
-            a, b = hids[i], hids[(i + 1) % n]
-            edges.append({"data": {
-                "id": f"hl_{a}_{b}", "source": a, "target": b,
-                "etype": "host-link"}})
+    ds_out = []
+    for d in stores.values():
+        d.pop("known")
+        d["hosts"] = sorted(d["hosts"])
+        if d["hosts"]:                              # only on hidden / removed hosts: not on the map
+            ds_out.append(d)
 
-    return {"nodes": nodes, "edges": edges,
-            "stats": {"platforms": len(platforms),
-                      "clusters": len(seen_clusters), "hosts": host_total}}
-
-
-@router.get("/host/{host_id}/vms")
-def host_vms(host_id: int, layers: str = "",
-             db: Session = Depends(get_db), user=Depends(get_current_user)):
-    """A host's VM nodes + edges (lazy expand). Optional layers."""
-    h = db.query(Host).filter_by(id=host_id).first()
-    if not h:
-        raise HTTPException(status_code=404, detail="Host bulunamadı")
-    want = set(s.strip() for s in (layers or "").split(",") if s.strip())
-    hid = f"h{host_id}"
-    cl = h.cluster or _NO_CLUSTER
-    cid = f"c{h.platform_id}_{cl}"           # VMs share the host's cluster box
-    ptype = (db.query(Platform.type).filter_by(id=h.platform_id).scalar() or "")
-    nodes, edges = [], []
-    ds_seen, net_seen = set(), set()
-
-    vms = (db.query(VirtualMachine)
-             .filter(VirtualMachine.host_id == host_id,
-                     VirtualMachine.is_template == False)            # noqa: E712
-             .all())
-    for v in vms:
-        vid = f"v{v.id}"
-        ip = v.ip_effective.split(",")[0].strip()
-        agent = _agent_state(v.tools_status, ptype)       # running | stopped | none
-        access = "ok" if agent == "running" else "no"     # reachability: green/red cable
-        nodes.append({"data": {
-            "id": vid, "label": v.name or f"vm-{v.id}", "type": "vm",
-            "parent": cid, "host": hid, "db_id": v.id,
-            "status": v.power_state or "unknown",
-            "cpu_count": v.cpu_count, "ram_mb": v.ram_mb,
-            "ip": ip, "agent": agent}})
-        edges.append({"data": {
-            "id": f"e_{hid}_{vid}", "source": hid, "target": vid,
-            "etype": "host-vm", "access": access}})
-
-        if "storage" in want and v.datastore:
-            for ds in (t.strip() for t in v.datastore.split(",") if t.strip()):
-                dsid = f"ds{h.platform_id}_{ds}"
-                if dsid not in ds_seen:
-                    nodes.append({"data": {"id": dsid, "label": ds,
-                                           "type": "datastore"}})
-                    ds_seen.add(dsid)
-                edges.append({"data": {"id": f"e_{vid}_{dsid}", "source": vid,
-                                       "target": dsid, "etype": "vm-datastore"}})
-
-        if "network" in want and v.vlans:
-            for vl in (t.strip() for t in v.vlans.split(",") if t.strip()):
-                nid = f"net{h.platform_id}_{vl}"
-                if nid not in net_seen:
-                    nodes.append({"data": {"id": nid, "label": f"VLAN {vl}",
-                                           "type": "network"}})
-                    net_seen.add(nid)
-                edges.append({"data": {"id": f"e_{vid}_{nid}", "source": vid,
-                                       "target": nid, "etype": "vm-network"}})
-
-    return {"nodes": nodes, "edges": edges, "host": hid, "vm_count": len(vms)}
-
-
-@router.get("/locate")
-def locate(q: str = "", db: Session = Depends(get_db),
-           user=Depends(get_current_user)):
-    """Search a VM by name -> return the host/cluster path for focus.
-        The client uses it to (lazily) expand the right host."""
-    q = (q or "").strip()
-    if not q:
-        return {"matches": []}
-    rows = (db.query(VirtualMachine, Host.cluster, Host.platform_id)
-              .join(Host, VirtualMachine.host_id == Host.id)
-              .filter(VirtualMachine.name.ilike(f"%{q}%"),
-                      VirtualMachine.is_template == False)           # noqa: E712
-              .order_by(VirtualMachine.name).limit(20).all())
-    out = []
-    for v, cluster, pf_id in rows:
-        cl = cluster or _NO_CLUSTER
-        out.append({"vm_node": f"v{v.id}", "vm_name": v.name,
-                    "host_node": f"h{v.host_id}", "host_id": v.host_id,
-                    "cluster_node": f"c{pf_id}_{cl}",
-                    "platform_node": f"p{pf_id}", "status": v.power_state or ""})
-    return {"matches": out}
+    return {"platforms": [{"id": p.id, "name": p.name, "type": p.type or "", "sync": p.last_sync_status or "",
+                           "last_sync": _iso(p.last_sync)} for p in platforms.values()],
+            "hosts": list(hosts.values()), "vms": vms, "datastores": ds_out, "networks": list(nets.values())}
 
 
 @router.get("/stream")
