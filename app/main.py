@@ -15,12 +15,13 @@ from fastapi.templating import Jinja2Templates
 
 from .config import get_settings
 from .database import Base, engine, SessionLocal
+from .core.app_settings import get_bool_setting
 from .models import User
 from .core.security import (get_current_user, hash_password,
                             refresh_session_token, set_session_cookie)
 from .core.scheduler import start_scheduler, stop_scheduler
 from .api import (auth, dashboard, vms, hosts, networks, platforms, physical, datastores, snapshots, backups,
-                  reports, admin, clusters, topology, user_settings, lifecycle, vulns, sso, notify)
+                  reports, admin, clusters, topology, user_settings, lifecycle, vulns, sso, notify, assistant)
 
 logging.basicConfig(level=logging.INFO,
                     format="%(asctime)s %(name)s %(levelname)s %(message)s")
@@ -126,7 +127,7 @@ for router in (auth.router, dashboard.router, vms.router, hosts.router,
                networks.router, platforms.router, reports.router, admin.router,
                clusters.router, datastores.router, snapshots.router, backups.router,
                topology.router, user_settings.router, physical.router, lifecycle.router,
-               vulns.router, sso.router, notify.router):
+               vulns.router, sso.router, notify.router, assistant.router):
     app.include_router(router)
 
 
@@ -155,13 +156,14 @@ def _render(request: Request, path: str):
     db = SessionLocal()
     try:
         user = get_current_user(request, db)
+        assistant_on = get_bool_setting(db, "assistant_enabled", False)
     except Exception:
         return RedirectResponse("/login", status_code=303)
     finally:
         db.close()
     template, title = PAGES[path]
     return templates.TemplateResponse(template, {
-        "request": request, "title": title, "active": path,
+        "request": request, "title": title, "active": path, "assistant_on": assistant_on,
         "user": {"username": user.username, "role": user.role,
                  "full_name": user.full_name}})
 

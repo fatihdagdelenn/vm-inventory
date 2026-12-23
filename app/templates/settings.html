@@ -8,6 +8,7 @@
   <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabVuln" data-i18n="vd2.tab">Zafiyet Verisi</a></li>
   <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabSso" data-i18n="sso.tab">Tek Oturum Açma</a></li>
   <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabNotify" data-i18n="nt.tab">Bildirimler</a></li>
+  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabAssistant" data-i18n="as.tab">Asistan</a></li>
 </ul>
 <div class="tab-content">
   <div class="tab-pane fade show active" id="tabUsers">
@@ -370,6 +371,42 @@
   </div>
 </div>
 
+<div class="tab-pane fade" id="tabAssistant">
+  <div class="row g-3">
+    <div class="col-xl-7"><div class="card panel">
+      <div class="card-header d-flex align-items-center"><span data-i18n="as.model">Dil modeli</span>
+        <div class="form-check form-switch ms-auto mb-0"><input class="form-check-input" type="checkbox" id="asOn">
+          <label class="form-check-label small" for="asOn" data-i18n="as.on">Asistan açık</label></div></div>
+      <div class="card-body">
+        <p class="text-muted small" data-i18n="as.desc">Kullanıcılar envanteri kendi cümleleriyle sorar. OpenAI uyumlu her sunucu olur: kendi makinenizdeki bir model ya da bir API. Modele yalnız soru metni gider; envanter verisi gitmez, sayıları uygulama hesaplar.</p>
+        <div class="mb-3"><label class="form-label" for="asPre" data-i18n="as.pre">Model nerede</label>
+          <select id="asPre" class="form-select">
+            <option value="docker" data-i18n="as.pDocker">Bu sunucuda, docker compose (llm servisi)</option>
+            <option value="ollama" data-i18n="as.pOllama">Bu sunucuda, Ollama</option>
+            <option value="openai">OpenAI API</option><option value="gemini">Google Gemini API</option><option value="anthropic">Anthropic API</option>
+            <option value="custom" data-i18n="as.pCustom">Başka bir adres (vLLM, LM Studio, kurum içi…)</option></select></div>
+        <div class="mb-3"><label class="form-label" for="asUrl" data-i18n="as.url">Adres</label><input id="asUrl" class="form-control" placeholder="http://10.0.0.5:8080/v1" spellcheck="false">
+          <div id="asOut" class="as-out d-none"><i class="bi bi-globe2"></i> <span data-i18n="as.out">Bu adres kurum dışında görünüyor: kullanıcıların yazdığı sorular o sağlayıcıya gider.</span></div></div>
+        <div class="mb-3"><label class="form-label" for="asKey" data-i18n="as.key">API anahtarı</label>
+          <div class="input-group"><input id="asKey" type="password" class="form-control" autocomplete="new-password">
+            <button type="button" class="btn btn-outline-secondary d-none" id="asKeyDel" data-i18n-title="as.keyDel" title="Kayıtlı anahtarı sil"><i class="bi bi-trash"></i></button></div></div>
+        <div class="mb-3"><label class="form-label" for="asModel" data-i18n="as.name">Model adı</label>
+          <div class="input-group"><input id="asModel" class="form-control" spellcheck="false">
+            <button type="button" class="btn btn-outline-secondary" id="asModels" data-i18n="as.list">Listele</button></div><div id="asList" class="as-models"></div></div>
+        <div class="row g-3 mb-3">
+          <div class="col-md-4"><label class="form-label" for="asTimeout" data-i18n="as.timeout">En fazla bekleme (sn)</label><input id="asTimeout" type="number" min="10" max="900" class="form-control"></div>
+          <div class="col-md-8"><label class="form-label" for="asProxy">Proxy</label><input id="asProxy" class="form-control" placeholder="http://proxy.example.lan:3128" spellcheck="false"></div></div>
+        <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="asTls"><label class="form-check-label" for="asTls" data-i18n="nt.f.verify">TLS sertifikasını doğrula</label></div>
+      </div>
+      <div class="card-footer d-flex gap-2 justify-content-end"><button class="btn btn-outline-secondary" id="asSave" data-i18n="pl.save">Kaydet</button>
+        <button class="btn btn-primary" id="asTest" data-i18n="nt.saveTest">Kaydet ve test et</button></div></div></div>
+    <div class="col-xl-5"><div class="card panel">
+      <div class="card-header d-flex align-items-center"><span data-i18n="as.check">Model sınaması</span>
+        <button class="btn btn-sm btn-outline-primary ms-auto" id="asFull" data-i18n="as.full">Modeli sına</button></div>
+      <div class="card-body"><p class="text-muted small" data-i18n="as.checkD">12 hazır soruyu kayıtlı modele sorar, doğru anlayıp anlamadığına ve hızına bakar. Modelleri karşılaştırmak için kullanın.</p>
+        <div id="asResult"></div></div></div></div>
+  </div>
+</div>
 <div class="tab-pane fade" id="tabNotify">
   <div class="card panel mb-3"><div class="card-body nt-bar">
     <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="ntEnabled">
@@ -461,4 +498,5 @@
   </div>
 </div>
 {% endblock %}
-{% block scripts %}<script src="/static/js/notify.js?v={{ asset_version }}"></script><script src="/static/js/settings.js?v={{ asset_version }}"></script>{% endblock %}
+{% block scripts %}<script src="/static/js/notify.js?v={{ asset_version }}"></script>
+<script src="/static/js/assistant-admin.js?v={{ asset_version }}"></script><script src="/static/js/settings.js?v={{ asset_version }}"></script>{% endblock %}

@@ -69,6 +69,10 @@
       </button>
       <h1 class="page-title" data-i18n="pg.{{ active[1:] or 'dashboard' }}">{{ title }}</h1>
       <div class="ms-auto d-flex align-items-center gap-2">
+        {% if assistant_on %}
+        <button class="btn btn-sm btn-theme-toggle as-btn" id="btnAsk" type="button" data-i18n-title="as.btnT" title="Envantere sor (Ctrl+K)">
+          <i class="bi bi-stars"></i> <span class="d-none d-md-inline" data-i18n="as.btn">Sor</span></button>
+        {% endif %}
         <button class="btn btn-sm btn-theme-toggle" id="btnLang" type="button" data-i18n-title="lang.toggle" title="Language / Dil">
           <span id="langLabel">TR</span>
         </button>
@@ -138,6 +142,21 @@
   </div>
 </div>
 
+{% if assistant_on %}
+<!-- Assistant panel (static/js/assistant.js) -->
+<div class="offcanvas offcanvas-end as-panel" tabindex="-1" id="askPanel">
+  <div class="offcanvas-header as-head">
+    <h5 class="offcanvas-title me-auto"><i class="bi bi-stars"></i> <span data-i18n="as.title">Asistan</span></h5>
+    <button type="button" class="btn btn-sm btn-link d-none" id="askClear" data-i18n="as.clear">Temizle</button>
+    <button type="button" class="btn-close ms-2" data-bs-dismiss="offcanvas"></button>
+  </div>
+  <div class="offcanvas-body" id="askBody"></div>
+  <form class="as-form" id="askForm">
+    <textarea id="askQ" class="form-control" rows="2" maxlength="500" data-i18n-ph="as.ph" placeholder="Sorunuzu yazın…"></textarea>
+    <button class="btn btn-primary" id="askSend" data-i18n-title="as.btn" title="Sor"><i class="bi bi-arrow-up"></i></button>
+  </form>
+</div>
+{% endif %}
 <script src="/static/vendor/bootstrap/bootstrap.bundle.min.js"></script>
 <script src="/static/vendor/jquery/jquery.min.js"></script>
 <script src="/static/vendor/datatables/jquery.dataTables.min.js"></script>
@@ -146,6 +165,7 @@
 <script>window.APP_TZ = "{{ app_tz }}";</script>
 <script src="/static/js/i18n.js?v={{ asset_version }}"></script>
 <script src="/static/js/app.js?v={{ asset_version }}"></script>
+{% if assistant_on %}<script src="/static/js/assistant.js?v={{ asset_version }}"></script>{% endif %}
 {% block scripts %}{% endblock %}
 </body>
 </html>

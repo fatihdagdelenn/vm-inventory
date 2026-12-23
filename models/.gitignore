@@ -1,0 +1,3 @@
+# model files are large and stay on the server
+*
+!.gitignore

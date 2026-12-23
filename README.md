@@ -38,6 +38,7 @@
 - [LDAP / Active Directory](#-ldap--active-directory-optional)
 - [Single sign-on (Keycloak, Entra ID…)](#-single-sign-on-openid-connect-optional)
 - [Notifications (e-mail, Telegram, Matrix…)](#-notifications)
+- [Assistant (local model or API)](#-assistant-optional)
 - [Production notes](#-production-notes)
 - [Troubleshooting](#-troubleshooting)
 - [Project layout](#-project-layout)
@@ -92,6 +93,7 @@ All of these are answered from one search box in well under a second. **No SSH a
 | 💽 **Per-disk view** | Every disk of a multi-disk VM is listed; a separate "Disks" sheet in exports |
 | ⏱️ **Migration-aware uptime** | Proxmox resets uptime on live migration (bugzilla #499); the real guest uptime is read from the agent when possible, otherwise boot time is carried across the migration |
 | 🗂️ **Pools / folders / tags** | vCenter resource pools & folders, Proxmox pools, platform tags (vCenter REST tags / Proxmox tags) — all searchable |
+| ✨ **Assistant** *(optional)* | Ask in your own words, in English or Turkish. Bring your own model: local (llama.cpp, Ollama, vLLM…) or an API. The model only builds the search; every number comes from the inventory and no inventory data is sent |
 | 🔔 **Notifications** | E-mail, Telegram, Matrix, Slack / Mattermost, Microsoft Teams, webhook: platform down, datastore full, missing backup, exploited CVE, deleted VM, daily summary… grouped, with reminders, quiet hours and retry |
 | 👥 **Role-based access** | Admin / Operator / Viewer + optional LDAP / AD login + **single sign-on** with any OpenID Connect provider (Keycloak, Microsoft Entra ID, ADFS, Authentik…), roles from provider groups |
 | 🔐 **Security** | Fernet-encrypted credentials, bcrypt, CSRF protection, sliding sessions, audit log |
@@ -334,7 +336,7 @@ If an agent cannot be installed (appliances, locked-down OSes), type the IP in t
 | **Change History** | Added / deleted / cloned / migrated VMs, per-field **old → new** values, category, source and **who did it**, with date range and filters — see below |
 | **Vulnerabilities** | Every CVE with an open finding: severity / CVSS, CISA KEV flag with due date, description, affected VMs (fixable / no fix / uncertain). Filters for severity, fix state and KEV; Excel / CSV export. `?vm=<id>` lists one VM's findings |
 | **Platforms** | Connections, manual sync, API error logs |
-| **Administration** *(admin)* | Users, audit log; **Synchronization** (full and usage sync intervals, 1–1440 min, applied immediately; console-access tracking); **OS Support** (lifecycle data, tracked products, extended-support exceptions); **Vulnerability Data** (download / upload, distributions to download, company certificate, VMs not verified and why); **Single Sign-On** (OpenID Connect provider, role mapping); **Notifications** (channels, rules, open alerts, delivery log) |
+| **Administration** *(admin)* | Users, audit log; **Synchronization** (full and usage sync intervals, 1–1440 min, applied immediately; console-access tracking); **OS Support** (lifecycle data, tracked products, extended-support exceptions); **Vulnerability Data** (download / upload, distributions to download, company certificate, VMs not verified and why); **Single Sign-On** (OpenID Connect provider, role mapping); **Notifications** (channels, rules, open alerts, delivery log); **Assistant** (language model address, model check) |
 
 ## 🕵️ Change history: who, what, when?
 
@@ -472,7 +474,7 @@ The **?** button next to the search box shows all of this in the app, and **ever
 |---|---|
 | **Viewer** | See every screen and report |
 | **Operator** | + edit notes / owner / tags / manual IP, cluster visibility, aliases and UI addresses, physical devices, manual sync, scheduled reports |
-| **Admin** | + platforms, users, audit log, sync settings, single sign-on, notifications |
+| **Admin** | + platforms, users, audit log, sync settings, single sign-on, notifications, assistant |
 
 ## 🔗 LDAP / Active Directory (optional)
 
@@ -524,6 +526,40 @@ How it works: authorization code flow with PKCE; `state` and `nonce` in a short-
 - A failed delivery is retried for about 10 hours; the reason is under **Delivery log**.
 - Checks run every minute on synchronised data, so a problem is reported after the next sync, not the moment it happens. This does not replace a monitoring system.
 - **Offline networks:** e-mail and an internal Matrix / Mattermost work as they are; Telegram, Slack and Teams need a **proxy** with internet access (field in the channel). For a server certificate signed by the company CA, upload the CA under **Vulnerability Data → Company certificate**.
+
+## ✨ Assistant (optional)
+
+Ask the inventory in your own words: *"running windows machines above 16 GB"*, *"hosts using the most RAM"*, *"who deleted machines last week"*. The **Ask** button (Ctrl+K) appears on every page once **Administration → Assistant** is switched on.
+
+The model does one thing: it turns the question into filters. The application runs the search, so counts and names are always the inventory's own. Only the question text (plus the filters of the previous two questions) is sent to the model. With an external API those questions leave your network; the settings page says so.
+
+**Any OpenAI-compatible server works.** Enter the address (usually ending in `/v1`), a key if it needs one, and the model name.
+
+| Where | Address |
+|---|---|
+| `llm` service below | `http://llm:8080/v1`, model `yerel-model` |
+| Ollama on the same server | `http://host.docker.internal:11434/v1` (Ollama must listen on `0.0.0.0`: `OLLAMA_HOST`) |
+| vLLM, LM Studio, another machine | `http://10.0.0.5:8000/v1` |
+| OpenAI / Gemini / Anthropic | presets on the page |
+
+### Local model in Docker, CPU only
+
+The compose file has an `llm` service (llama.cpp). It starts only when named and publishes no port. Put one GGUF file at `models/model.gguf`:
+
+```bash
+mkdir -p models
+curl -fL -C - -o models/model.gguf \
+  https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf
+docker compose up -d llm
+docker compose logs -f llm        # "listening" = ready
+```
+
+- The example is Qwen3 4B (about 2.5 GB file, plan 4 GB of RAM). A Turkish alternative is a community instruct build of TÜBİTAK's Bilge 9B (about 5.6 GB, plan 8 GB of RAM; read its licence): `https://huggingface.co/tekneenes/RaceOfTech-Bilge-9B-Instruct-v2.2-GGUF/resolve/main/RaceOfTech-Bilge-9B-Instruct-v2.2-Q4_K_M.gguf`
+- Then **Administration → Assistant → Save and test**, and **Check the model** for a score.
+- Changing the model: replace the file, `docker compose restart llm`.
+- A new model format may need a newer server: `docker compose pull llm && docker compose up -d llm`.
+- **Offline server:** copy the GGUF file into `models/` and move the image with `docker save` / `docker load`.
+- `docker compose down` leaves this service running; stop it with `docker compose stop llm`.
 
 ## 🏭 Production notes
 
@@ -603,7 +639,7 @@ vm-inventory/
 │   ├── models/              # ORM: inventory, physical, lifecycle, vulnerability data, users, audit
 │   ├── core/                # security, search engine, scheduler, OS identity, version compare, outbound HTTP
 │   ├── collectors/          # vmware_collector (pyVmomi), proxmox_collector (proxmoxer)
-│   ├── services/            # sync (diffing, actor matching), lifecycle, vulnerabilities, reports, ldap, sso (OpenID Connect), notifications
+│   ├── services/            # sync (diffing, actor matching), lifecycle, vulnerabilities, reports, ldap, sso (OpenID Connect), notifications, assistant
 │   ├── api/                 # REST endpoints (vms, hosts, clusters, platforms, physical, lifecycle, vulns, …)
 │   ├── resources/           # bundled data: OS lifecycle seed, Debian kernel ABI table
 │   ├── templates/           # Jinja2 HTML templates

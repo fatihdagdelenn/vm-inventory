@@ -30,6 +30,31 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 Phases after v1.9.0 (phase 173 →; internal v1.9.1 →).
 
+### ✨ Assistant: ask the inventory in your own words (phase 181)
+- **Ask** button in the top bar of every page (Ctrl+K), off by default. "running
+  windows machines above 16 GB", "who deleted machines last week", "unsupported
+  OS by cluster": answered with counts, sums, a list and a link to the page.
+- **Bring your own model**: any OpenAI-compatible server - a model on the same
+  machine, Ollama, vLLM, LM Studio, or an API (OpenAI, Gemini, Anthropic…).
+  Administration → **Assistant**: address, key (stored encrypted, dropped when
+  the address changes), model list, proxy, longest wait.
+- **The model only turns the question into filters.** Counts and names are read
+  from the database by the application, so a model cannot invent them. Only the
+  question text (and the filters of the last two questions) goes to the model -
+  no inventory data. The search it made is shown under each answer.
+- **Check the model**: 12 fixed questions with a score and speed, to compare
+  models. Optional fields a server refuses are dropped automatically.
+- `docker-compose.yml`: optional **`llm`** service (llama.cpp, CPU, no published
+  port). It starts only when named: `docker compose up -d llm`. New `models/`
+  folder (ignored by git) and `.dockerignore`.
+- Questions run as background jobs, so a slow local model does not hit a reverse
+  proxy timeout. They are not logged or stored on the server.
+- Tests: `tests/test_assistant.py`; the request format was also run against a
+  real llama.cpp server built from source, with a random-weight model.
+- Limits: how well a given model understands questions was **not** measured here
+  (no model weights were available); use the built-in check. One question = one
+  search; it cannot explain, advise or change anything.
+
 ### 🗺️ Topology page rebuilt (phase 180)
 - The old map drew a **ring between the hosts of a cluster that did not exist**
   in the data, and a force layout that moved everything around. Both are gone.

@@ -38,6 +38,7 @@
 - [LDAP / Active Directory](#-ldap--active-directory-opsiyonel)
 - [Tek oturum açma (Keycloak, Entra ID…)](#-tek-oturum-açma-openid-connect-opsiyonel)
 - [Bildirimler (e-posta, Telegram, Matrix…)](#-bildirimler)
+- [Asistan (yerel model ya da API)](#-asistan-opsiyonel)
 - [Üretim Ortamı Notları](#-üretim-ortamı-notları)
 - [Sorun Giderme](#-sorun-giderme)
 - [Proje Yapısı](#-proje-yapısı)
@@ -92,6 +93,7 @@ Bu soruların hepsi tek arama kutusundan, saniyeden kısa sürede yanıtlanır. 
 | ⏱️ **Göç-farkında uptime** | Proxmox'un uptime sayacı canlı göçte sıfırlanır (bugzilla #499). Gerçek misafir uptime'ı mümkünse QEMU ajanından okunur, değilse göç boyunca boot zamanı taşınır — gerçek yeniden başlatmada sıfırlanır |
 | 🗂️ **Pool / klasör / etiket** | vCenter resource pool & klasör, Proxmox pool; platform etiketleri (vCenter REST tag / Proxmox tags) — hepsi aranır, filtrelenir ve gösterilir |
 | 🧰 **Kolon seçici** | VM listesinde görünür kolonları tek menüden seçme (tercih tarayıcıda hatırlanır) |
+| ✨ **Asistan** *(opsiyonel)* | Envanteri kendi cümlenizle, Türkçe ya da İngilizce sorun. Modeli siz getirirsiniz: yerel (llama.cpp, Ollama, vLLM…) ya da bir API. Model yalnız aramayı kurar; her sayı envanterden gelir, envanter verisi dışarı gitmez |
 | 🔔 **Bildirimler** | E-posta, Telegram, Matrix, Slack / Mattermost, Microsoft Teams, webhook: platform erişilemiyor, datastore doluyor, yedek yok, istismar edilen CVE, silinen VM, günlük özet… gruplanmış, hatırlatmalı, sessiz saatli, yeniden denemeli |
 | 👥 **Rol bazlı yetki** | Admin / Operatör / Görüntüleyici + opsiyonel LDAP/AD girişi + OpenID Connect destekleyen herhangi bir sağlayıcıyla (Keycloak, Microsoft Entra ID, ADFS, Authentik…) **tek oturum açma**, roller sağlayıcı gruplarından |
 | 🏷️ **Manuel zenginleştirme** | VM'lere not, sahip, ortam ve etiket atama; ayrıca platformdan gelen açıklama (vCenter annotation / Proxmox description) "Platform Notu" olarak gösterilir |
@@ -338,7 +340,7 @@ Dashboard'daki **"Dikkat Gerektirenler"** kartından *"Agent/Tools kurulu olmaya
 | **Geçmiş** | Envanter değişiklikleri: eklenen/silinen/klonlanan/göç eden VM'ler, alan bazında **eski→yeni** değerler, **kategori** (Donanım/Disk/Ağ/Güç/Göç/Yaşam Döngüsü), **kaynak** (platform/cluster/host/VM ID) ve **kim yaptı** (kullanıcı). Kategori ve varlık türüne göre filtrelenir. Ayrıntı için aşağıdaki "[Değişiklik Geçmişi: Kim, Neyi, Ne Zaman?](#-değişiklik-geçmişi-kim-neyi-ne-zaman)" bölümüne bakın |
 | **Zafiyetler** | Açık bulgusu olan her CVE: önem / CVSS, son tarihli CISA KEV işareti, açıklama, etkilenen VM'ler (düzeltilebilir / düzeltmesiz / belirsiz). Önem, düzeltme durumu ve KEV filtreleri; Excel / CSV. `?vm=<id>` tek VM'in bulgularını listeler |
 | **Platformlar** | Bağlantı yönetimi, manuel senkronizasyon, API hata logları |
-| **Yönetim** *(admin)* | Kullanıcılar ve audit log; **Senkronizasyon** (tam ve kullanım senkron aralıkları 1–1440 dk, anında uygulanır; konsol erişimi takibi ve temizliği); **İşletim Sistemi Desteği** (yaşam döngüsü verisi, takip edilen ürünler, uzatılmış destek istisnaları); **Zafiyet Verisi** (indirme / yükleme, indirilecek dağıtımlar, kurum sertifikası, doğrulanamayan VM'ler ve nedenleri); **Tek Oturum Açma** (OpenID Connect sağlayıcısı, rol eşleme); **Bildirimler** (kanallar, kurallar, açık uyarılar, gönderim kaydı) |
+| **Yönetim** *(admin)* | Kullanıcılar ve audit log; **Senkronizasyon** (tam ve kullanım senkron aralıkları 1–1440 dk, anında uygulanır; konsol erişimi takibi ve temizliği); **İşletim Sistemi Desteği** (yaşam döngüsü verisi, takip edilen ürünler, uzatılmış destek istisnaları); **Zafiyet Verisi** (indirme / yükleme, indirilecek dağıtımlar, kurum sertifikası, doğrulanamayan VM'ler ve nedenleri); **Tek Oturum Açma** (OpenID Connect sağlayıcısı, rol eşleme); **Bildirimler** (kanallar, kurallar, açık uyarılar, gönderim kaydı); **Asistan** (dil modelinin adresi, model sınaması) |
 
 ## 🕵️ Değişiklik Geçmişi: Kim, Neyi, Ne Zaman?
 
@@ -489,7 +491,7 @@ Arama kutusundaki **?** butonu bu bilgileri arayüzde, **tıklanınca uygulanan 
 |---|---|
 | **Görüntüleyici** | Tüm ekranları ve raporları görüntüleme |
 | **Operatör** | + Not/sahip/etiket/elle IP düzenleme, cluster görünürlüğü / takma adı / arayüz adresi, fiziksel cihazlar, manuel senkronizasyon, zamanlanmış rapor |
-| **Admin** | + Platform yönetimi, kullanıcı yönetimi, audit log, tek oturum açma, bildirimler |
+| **Admin** | + Platform yönetimi, kullanıcı yönetimi, audit log, tek oturum açma, bildirimler, asistan |
 
 ## 🔗 LDAP / Active Directory (opsiyonel)
 
@@ -541,6 +543,40 @@ Nasıl çalışır: PKCE'li authorization code akışı; `state` ve `nonce` kıs
 - Gönderilemeyen mesaj yaklaşık 10 saat boyunca yeniden denenir; nedeni **Gönderim kaydı**'nda yazar.
 - Kontroller dakikada bir, senkronize edilmiş veri üzerinde çalışır; sorun olduğu anda değil, sonraki senkrondan sonra bildirilir. İzleme (monitoring) sisteminin yerine geçmez.
 - **Kapalı ağ:** e-posta ve iç ağdaki Matrix / Mattermost olduğu gibi çalışır; Telegram, Slack ve Teams internete çıkan bir **proxy** ister (kanalda alanı var). Sunucu sertifikası şirket CA'sıyla imzalıysa CA'yı **Zafiyet Verisi → Şirket sertifikası**'ndan yükleyin.
+
+## ✨ Asistan (opsiyonel)
+
+Envanteri kendi cümlenizle sorun: *"16 GB üstü çalışan windows makineler"*, *"en çok RAM kullanan host'lar"*, *"geçen hafta kim makine sildi"*. **Yönetim → Asistan** açılınca her sayfada **Sor** düğmesi (Ctrl+K) görünür.
+
+Model tek bir iş yapar: soruyu filtrelere çevirir. Aramayı uygulama çalıştırır, yani sayılar ve adlar her zaman envanterin kendisinindir. Modele yalnız soru metni (ve önceki iki sorunun filtreleri) gider. Dış bir API'de bu sorular ağınızdan çıkar; ayar sayfası bunu yazar.
+
+**OpenAI uyumlu her sunucu olur.** Adresi (genelde `/v1` ile biter), gerekiyorsa anahtarı ve model adını girin.
+
+| Nerede | Adres |
+|---|---|
+| Aşağıdaki `llm` servisi | `http://llm:8080/v1`, model `yerel-model` |
+| Aynı sunucuda Ollama | `http://host.docker.internal:11434/v1` (Ollama `0.0.0.0` dinlemeli: `OLLAMA_HOST`) |
+| vLLM, LM Studio, başka makine | `http://10.0.0.5:8000/v1` |
+| OpenAI / Gemini / Anthropic | sayfada hazır seçenek |
+
+### Docker'da yerel model, yalnız CPU
+
+Compose dosyasında bir `llm` servisi (llama.cpp) vardır. Yalnız adıyla çağrılınca başlar, dışarı port açmaz. Bir GGUF dosyasını `models/model.gguf` olarak koyun:
+
+```bash
+mkdir -p models
+curl -fL -C - -o models/model.gguf \
+  https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf
+docker compose up -d llm
+docker compose logs -f llm        # "listening" = hazır
+```
+
+- Örnek Qwen3 4B'dir (dosya yaklaşık 2,5 GB, 4 GB RAM ayırın). Türkçe seçenek, TÜBİTAK Bilge 9B'nin topluluk tarafından hazırlanmış instruct sürümüdür (yaklaşık 5,6 GB, 8 GB RAM ayırın; lisansını okuyun): `https://huggingface.co/tekneenes/RaceOfTech-Bilge-9B-Instruct-v2.2-GGUF/resolve/main/RaceOfTech-Bilge-9B-Instruct-v2.2-Q4_K_M.gguf`
+- Sonra **Yönetim → Asistan → Kaydet ve test et**, puan için **Modeli sına**.
+- Model değiştirmek: dosyayı değiştirin, `docker compose restart llm`.
+- Yeni bir model biçimi daha yeni sunucu isteyebilir: `docker compose pull llm && docker compose up -d llm`.
+- **Kapalı ağ:** GGUF dosyasını `models/` klasörüne kopyalayın, imajı `docker save` / `docker load` ile taşıyın.
+- `docker compose down` bu servisi durdurmaz; `docker compose stop llm` ile durdurun.
 
 ## 🏭 Üretim Ortamı Notları
 
@@ -621,7 +657,7 @@ vm-inventory/
 │   ├── models/              # ORM: envanter, fiziksel, yaşam döngüsü, zafiyet verisi, kullanıcılar, audit
 │   ├── core/                # güvenlik, arama motoru, zamanlayıcı, OS tanıma, sürüm karşılaştırma, dış HTTP
 │   ├── collectors/          # vmware_collector (pyVmomi), proxmox_collector (proxmoxer)
-│   ├── services/            # sync (fark analizi, kim yaptı), yaşam döngüsü, zafiyetler, raporlar, ldap, sso (OpenID Connect), bildirimler
+│   ├── services/            # sync (fark analizi, kim yaptı), yaşam döngüsü, zafiyetler, raporlar, ldap, sso (OpenID Connect), bildirimler, asistan
 │   ├── api/                 # REST endpoint'leri (vms, hosts, clusters, platforms, physical, lifecycle, vulns…)
 │   ├── resources/           # uygulamayla gelen veri: yaşam döngüsü seed'i, Debian çekirdek ABI tablosu
 │   ├── templates/           # Jinja2 HTML şablonları

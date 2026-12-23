@@ -1,0 +1,7 @@
+# not needed in the image; models/ can hold many GB
+.git
+models
+data
+docs
+tests
+*.patch
