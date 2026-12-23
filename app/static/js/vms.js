@@ -61,6 +61,15 @@ const VMs = {
       '<i class="bi bi-box-arrow-up-right"></i></a>';
   },
 
+  /** Icon at the right edge of the (sticky) name cell: opens this VM in
+   *  vSphere / Proxmox in a new tab (phase 178). No column of its own. */
+  openLink(v) {
+    if (!/^https?:\/\//i.test(v.ui_url || '')) return '';
+    const tip = App.vmUiLabel(v);
+    return '<a class="vm-open" href="' + App.esc(v.ui_url) + '" target="_blank" rel="noopener noreferrer" title="' +
+      App.esc(tip) + '" aria-label="' + App.esc(v.name + ' - ' + tip) + '"><i class="bi bi-box-arrow-up-right"></i></a>';
+  },
+
   /** Value + usage bar (+ optional extra) on ONE line, so every row keeps
    *  the same height; the value column is fixed-width so bars line up. */
   valBar(value, bar, extra = '') {
@@ -137,7 +146,7 @@ const VMs = {
           ? '<i class="bi bi-cloud text-primary" title="vCenter"></i>'
           : '<i class="bi bi-box text-warning" title="Proxmox"></i>';
         return '<tr class="vm-row" data-id="' + v.id + '" onclick="VMs.detail(' + v.id + ')">' +
-          '<td data-col="name">' + pIcon + ' <strong>' + App.esc(v.name) + '</strong>' + VMs.tagChips(v.tags) + '</td>' +
+          '<td data-col="name">' + pIcon + ' <strong>' + App.esc(v.name) + '</strong>' + VMs.tagChips(v.tags) + VMs.openLink(v) + '</td>' +
           '<td data-col="vmid" class="small text-muted text-nowrap">' + App.esc(v.vmid || '—') + '</td>' +
           '<td data-col="ip" class="text-nowrap small">' + App.ipHtml(v, ', ', 1) + '</td>' +
           '<td data-col="guest_os" class="small"' + VMs.ff('os', v.guest_os && '=' + v.guest_os) + '>' + App.esc(v.guest_os || '—') + '</td>' +

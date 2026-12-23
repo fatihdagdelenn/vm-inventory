@@ -113,7 +113,38 @@ urls = {v["name"]: v["cluster_url"] for v in res["items"]}
 assert urls == {"app-01": deep, "solo-01": "", "db-01": "https://pve-vip.lan:8006/"}, urls
 vm = db.query(VirtualMachine).filter_by(name="app-01").one()
 assert vapi.get_vm(vm.id, db=db, user=admin)["cluster_url"] == deep
-print("1) cluster links ok")
+
+# VM links (phase 178)
+MOREF = "vm-1"
+vdeep = f"https://vc.lan/ui/app/vm;nav=h/urn:vmomi:VirtualMachine:{MOREF}:{fc.instance_uuid}/summary"
+V = {v.name: v for v in db.query(VirtualMachine).all()}
+lk = cl.ClusterLinker(db)
+assert lk.vm_url(V["app-01"]) == vdeep, lk.vm_url(V["app-01"])
+assert lk.vm_url(V["solo-01"]).endswith("/summary")          # standalone host, no cluster
+assert lk.vm_url(V["db-01"]) == ""                           # guest type not synced yet: no link
+fp2 = FakeCollector(hosts=[{"external_id": "pve1", "name": "pve1", "cluster": "west", "status": "online"}],
+                    vms=[{"external_id": "pve1/100", "vmid": "100", "vm_kind": "qemu", "name": "db-01",
+                          "host_name": "pve1", "cluster": "west", "power_state": "running"},
+                         {"external_id": "pve1/101", "vmid": "101", "vm_kind": "lxc", "name": "ct-01",
+                          "host_name": "pve1", "cluster": "west", "power_state": "running"}])
+run_sync(ss, pp.id, fp2)
+db.expire_all()
+V = {v.name: v for v in db.query(VirtualMachine).all()}
+lk = cl.ClusterLinker(db)                                    # manual address of "west" is used
+assert lk.vm_url(V["db-01"]) == "https://pve-vip.lan:8006/#v1:0:=qemu%2F100:4:::::7::", lk.vm_url(V["db-01"])
+assert lk.vm_url(V["ct-01"]) == "https://pve-vip.lan:8006/#v1:0:=lxc%2F101:4::::::20:", lk.vm_url(V["ct-01"])
+assert lk.auto(pp.id, "west") == "https://pve1.lan:8006/"
+db.add(ClusterLink(name="Prod", url="https://portal.lan/vmware")); db.commit()
+assert cl.ClusterLinker(db).vm_url(V["app-01"]) == vdeep     # not a vSphere Client address: ignored
+db.query(ClusterLink).filter_by(name="Prod").update({"url": "https://vc-out.lan/ui/app/cluster;nav=h/x"}); db.commit()
+assert cl.ClusterLinker(db).vm_url(V["app-01"]) == vdeep.replace("vc.lan", "vc-out.lan")
+db.query(ClusterLink).filter_by(name="Prod").delete(); db.commit()
+res = {v["name"]: v["ui_url"] for v in vapi.list_vms(q="", db=db, user=admin)["items"]}
+assert res["app-01"] == vdeep and res["ct-01"].endswith(":20:")
+assert vapi.get_vm(V["app-01"].id, db=db, user=admin)["ui_url"] == vdeep
+db.get(Platform, pv.id).instance_uuid = None; db.commit()
+assert cl.ClusterLinker(db).vm_url(V["app-01"]) == ""
+print("1) cluster and VM links ok")
 
 # ------------------------------------------------------------ 2) clone
 import app.api.physical as papi  # noqa: E402

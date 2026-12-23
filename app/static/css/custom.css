@@ -1672,3 +1672,14 @@ html.theme-dark .form-text { color: var(--text-muted); }
 #colChooser .col-item.col-dragging { opacity: .4; }
 #colChooser .col-item.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
 #colChooser .col-item.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
+
+/* Open the VM in vSphere / Proxmox (phase 178): an icon in a straight line at
+   the right edge of the sticky name cell, so it is always in reach. */
+#vmTable tbody td[data-col="name"] { padding-right: 2.1rem; }
+.vm-open {
+  position: absolute; right: .3rem; top: 50%; transform: translateY(-50%);
+  width: 1.5rem; height: 1.5rem; display: flex; align-items: center; justify-content: center;
+  border-radius: 5px; font-size: .78rem; color: var(--text-muted); opacity: .6; text-decoration: none;
+}
+#vmTable tr:hover .vm-open { opacity: 1; }
+.vm-open:hover, .vm-open:focus-visible { opacity: 1; color: #fff; background: var(--accent); }

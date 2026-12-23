@@ -303,6 +303,7 @@ const I18N = {
     'lc.rowsRead': 'releases read', 'lc.ovDeleteConfirm': 'Delete this exception?', 'pl.saved': 'Saved',
     'vm.cellFilterTip': 'Filter by this value · Shift: exclude', 'vm.colResize': 'Drag: width · Double-click: auto',
     'vm.colResetWidths': 'Reset column widths',
+    'vm.openVc': 'Open in vSphere', 'vm.openPve': 'Open in Proxmox',
     'vm.density': 'Row height', 'vm.densityCompact': 'Compact', 'vm.densityComfortable': 'Comfortable',
     'vm.colDragTip': 'Click: sort \u00b7 Drag: move', 'vm.colOrderHint': 'Show / hide \u00b7 drag to reorder',
     'vm.colFixed': 'First column is fixed', 'vm.colDragMenu': 'Drag to move', 'vm.colResetOrder': 'Reset column order',

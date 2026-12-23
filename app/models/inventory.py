@@ -110,6 +110,7 @@ class VirtualMachine(Base):
     folder = Column(String(512))                    # VM folder (vCenter); absent on Proxmox
     environment = Column(String(32), index=True)    # production | test | development
     is_template = Column(Boolean, default=False)
+    vm_kind = Column(String(8))                     # Proxmox guest type: qemu | lxc (UI deep links); NULL on vCenter
     cpu_usage_pct = Column(Float)                   # Instant CPU usage (%) - updated by the light sync
     ram_usage_mb = Column(BigInteger)               # Instant RAM usage (MB) - updated by the light sync
     disk_used_gb = Column(Float)                    # Real disk usage (GB) - vCenter committed / PX agent

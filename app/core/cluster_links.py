@@ -1,4 +1,4 @@
-"""Web-UI links for clusters (phase 176).
+"""Web-UI links for clusters (phase 176) and single VMs (phase 178).
 
 A cluster name on the VM page opens the platform's own management UI:
 
@@ -10,9 +10,18 @@ A cluster name on the VM page opens the platform's own management UI:
 - Proxmox: the cluster UI of the platform address, ``https://<host>:<port>/``
   (every node serves the whole cluster's UI).
 
+A VM link opens the VM itself, selected in the platform's tree:
+
+- vCenter: ``/ui/app/vm;nav=h/urn:vmomi:VirtualMachine:<moref>:<instanceUuid>/summary``;
+- Proxmox: ``/#v1:0:=qemu%2F105:4:::::7::`` - the UI keeps its state in the
+  hash (pve-manager www/manager6/StateProvider.js, same field order in PVE 7,
+  8 and 9): tree view, selected guest, log tab, node / storage / SDN / pool
+  tab, VM tab, container tab, datacenter tab. Tab 7 = Hardware (VM), 20 =
+  Resources (container): where CPU and memory are edited.
+
 Only http(s) URLs are produced (``weblinks.normalize_web_url`` rules).
 """
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 from .weblinks import _bracket_v6, address_url
 
@@ -67,6 +76,21 @@ def vcenter_cluster_url(p, cluster_ref: str) -> str:
     return root + "app/cluster;nav=h/" + quote(urn, safe=":") + "/summary"
 
 
+def vcenter_vm_url(root: str, instance_uuid: str, moref: str) -> str:
+    if not (root and instance_uuid and moref):
+        return ""
+    urn = f"urn:vmomi:VirtualMachine:{moref}:{instance_uuid}"
+    return root + "app/vm;nav=h/" + quote(urn, safe=":") + "/summary"
+
+
+def proxmox_vm_url(root: str, kind: str, vmid: str) -> str:
+    """Guest selected in the tree, Hardware / Resources tab open."""
+    if not (root and vmid and kind in ("qemu", "lxc")):
+        return ""
+    tabs = "7:" if kind == "qemu" else ":20"          # kvmtab:lxctab
+    return f"{root}#v1:0:={quote(f'{kind}/{vmid}', safe='')}:4:::::{tabs}:"
+
+
 class ClusterLinker:
     """Resolves (platform_id, cluster name) -> UI URL for one request.
 
@@ -97,3 +121,28 @@ class ClusterLinker:
         if not cluster:
             return ""
         return self.manual.get(cluster) or self.auto(platform_id, cluster)
+
+    def _root(self, p, cluster) -> str:
+        """UI root for VM links. An operator-set cluster address (a VIP, an
+        outside name) is the one users can reach, so its server part wins."""
+        manual = self.manual.get(cluster or "")
+        if manual:
+            u = urlsplit(manual)
+            if p.type == "proxmox":
+                return f"{u.scheme}://{u.netloc}/"
+            if p.type == "vcenter" and (u.path == "/ui" or u.path.startswith("/ui/")):
+                return f"{u.scheme}://{u.netloc}/ui/"
+        return platform_ui_url(p)
+
+    def vm_url(self, vm) -> str:
+        """Management UI page of one VM; '' when it cannot be built (vCenter
+        id or guest type not synced yet) - never a page that is not the VM's."""
+        p = self.platforms.get(vm.platform_id)
+        if p is None:
+            return ""
+        if p.type == "vcenter":
+            return vcenter_vm_url(self._root(p, vm.cluster), (p.instance_uuid or "").strip(),
+                                  (vm.external_id or "").strip())
+        if p.type == "proxmox":
+            return proxmox_vm_url(self._root(p, vm.cluster), vm.vm_kind or "", (vm.vmid or "").strip())
+        return ""

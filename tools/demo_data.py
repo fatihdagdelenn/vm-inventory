@@ -220,7 +220,8 @@ for prefix, count, os_key, vcpu, ram, disk, vlan, tg, owner, env, cl in roles:
             folder=None if is_pve else ("/DC-East/" + prefix.split("-")[0].upper()),
             cpu_usage_pct=cpu_use, ram_usage_mb=ram_use, disk_used_gb=disk_used,
             guest_notes="Veeam replica of " + name.replace("_replica", "") if is_replica else None,
-            platform_tags="backup-gold" if "critical" in tg else None)
+            platform_tags="backup-gold" if "critical" in tg else None,
+            vm_kind="qemu" if is_pve else None)
         v.tags = [tags[x] for x in tg]
         vms.append(v)
 # OS lifecycle examples (phase 158): out-of-support, ending soon, extended,

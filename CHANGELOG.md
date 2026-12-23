@@ -30,6 +30,22 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 Phases after v1.9.0 (phase 173 →; internal v1.9.1 →).
 
+### 🚪 Open a VM in vSphere / Proxmox (phase 178)
+- Asked: after finding a VM here, it had to be searched again in the
+  virtualisation UI to change its CPU / RAM.
+- **Icon at the right edge of the name cell** (no extra column; the name
+  column is sticky, so it is always in reach) and a button in the detail
+  panel. Opens a new tab with that VM selected in the tree:
+  - Proxmox: on the **Hardware** tab (**Resources** for containers);
+  - vCenter: on the VM's Summary page (Actions → Edit Settings).
+- The inventory stays read-only: the change is made in the platform with the
+  user's own account and permissions there.
+- A cluster address set in the **Clusters** dialog (a VIP, an outside name)
+  is used for its VMs too.
+- `virtual_machines.vm_kind` (qemu / lxc), filled by the next sync; the
+  icon appears on Proxmox VMs after it. On vCenter it needs the instanceUuid
+  stored since phase 176. Without them there is no icon rather than a wrong page.
+
 ### ↔️ Reorder Virtual Machines columns by drag and drop (phase 177)
 - Asked: with many columns, Cluster ended up far to the right.
 - **Drag a header** to a new place; a blue line shows where it lands. Near

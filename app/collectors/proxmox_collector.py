@@ -558,6 +558,7 @@ class ProxmoxCollector:
             entry = {
                 "external_id": f"{node}/{vmid}",
                 "vmid": str(vmid),
+                "vm_kind": rtype,
                 "name": r.get("name", f"vm-{vmid}"),
                 "ip_addresses": "",
                 "mac_addresses": "",

@@ -347,6 +347,11 @@ const App = {
       '<i class="bi bi-box-arrow-up-right"></i></a>';
   },
 
+  /** Text of the link that opens a VM in its platform's UI. */
+  vmUiLabel(v) {
+    return v.platform_type === 'proxmox' ? t('vm.openPve', "Proxmox'ta aç") : t('vm.openVc', "vSphere'de aç");
+  },
+
   /** IP list of a VM. `max` > 0 shows only the first `max` addresses and a
    *  muted "+N" whose tooltip lists all of them (one-line table cells). */
   ipHtml(v, sep = '<br>', max = 0) {
@@ -419,7 +424,11 @@ const App = {
 
     document.getElementById('vmDetailBody').innerHTML =
       '<div class="d-flex align-items-center gap-2 mb-3">' + App.stateBadge(v.power_state) +
-      '<span class="badge text-bg-light border">' + App.esc(v.platform) + '</span></div>' +
+      '<span class="badge text-bg-light border">' + App.esc(v.platform) + '</span>' +
+      (/^https?:\/\//i.test(v.ui_url || '')
+        ? '<a class="btn btn-sm btn-outline-primary ms-auto text-nowrap" id="vmdOpenUi" href="' + App.esc(v.ui_url) +
+          '" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right"></i> ' +
+          App.esc(App.vmUiLabel(v)) + '</a>' : '') + '</div>' +
       '<div class="detail-grid">' +
       row('VM ID', App.esc(v.vmid)) +
       row(t('vm.ipAddresses', 'IP Adresleri'), App.ipHtml(v)) +
