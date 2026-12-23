@@ -537,29 +537,31 @@ The model does one thing: it turns the question into filters. The application ru
 
 | Where | Address |
 |---|---|
-| `llm` service below | `http://llm:8080/v1`, model `yerel-model` |
-| Ollama on the same server | `http://host.docker.internal:11434/v1` (Ollama must listen on `0.0.0.0`: `OLLAMA_HOST`) |
+| Local model in Docker, see below | `http://llm:8080/v1`, model `yerel-model` |
+| Ollama on the same server | `http://SERVER-IP:11434/v1` (Ollama must listen on `0.0.0.0`: `OLLAMA_HOST`) |
 | vLLM, LM Studio, another machine | `http://10.0.0.5:8000/v1` |
 | OpenAI / Gemini / Anthropic | presets on the page |
 
 ### Local model in Docker, CPU only
 
-The compose file has an `llm` service (llama.cpp). It starts only when named and publishes no port. Put one GGUF file at `models/model.gguf`:
+Only if you want to run the model on this server; with an API skip this. `docker-compose.llm.yml` adds an `llm` service (llama.cpp) that publishes no port. Download one GGUF file as `models/model.gguf`, then switch the file on in `.env`:
 
 ```bash
 mkdir -p models
 curl -fL -C - -o models/model.gguf \
   https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf
-docker compose up -d llm
+printf '\nCOMPOSE_FILE=docker-compose.yml:docker-compose.llm.yml\n' >> .env
+docker compose up -d
 docker compose logs -f llm        # "listening" = ready
 ```
 
 - The example is Qwen3 4B (about 2.5 GB file, plan 4 GB of RAM). A Turkish alternative is a community instruct build of TÜBİTAK's Bilge 9B (about 5.6 GB, plan 8 GB of RAM; read its licence): `https://huggingface.co/tekneenes/RaceOfTech-Bilge-9B-Instruct-v2.2-GGUF/resolve/main/RaceOfTech-Bilge-9B-Instruct-v2.2-Q4_K_M.gguf`
 - Then **Administration → Assistant → Save and test**, and **Check the model** for a score.
 - Changing the model: replace the file, `docker compose restart llm`.
-- A new model format may need a newer server: `docker compose pull llm && docker compose up -d llm`.
+- A new model format may need a newer server: `docker compose pull llm && docker compose up -d`.
 - **Offline server:** copy the GGUF file into `models/` and move the image with `docker save` / `docker load`.
-- `docker compose down` leaves this service running; stop it with `docker compose stop llm`.
+- To remove it: `docker compose rm -sf llm`, then delete the `COMPOSE_FILE` line from `.env`.
+- If you use a `docker-compose.override.yml`, add `:docker-compose.override.yml` to that line; it is not read automatically any more.
 
 ## 🏭 Production notes
 

@@ -30,6 +30,14 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 Phases after v1.9.0 (phase 173 →; internal v1.9.1 →).
 
+### 🐳 Local model in its own compose file (phase 182)
+- `docker-compose.yml` is back to database + application only. The optional
+  model service moved to **`docker-compose.llm.yml`**; one line in `.env`
+  (`COMPOSE_FILE=docker-compose.yml:docker-compose.llm.yml`) switches it on.
+  Installations that use an API, or no assistant, are not affected at all.
+- The Ollama preset now proposes the server's own address instead of
+  `host.docker.internal`, which needed an extra compose setting.
+
 ### ✨ Assistant: ask the inventory in your own words (phase 181)
 - **Ask** button in the top bar of every page (Ctrl+K), off by default. "running
   windows machines above 16 GB", "who deleted machines last week", "unsupported
@@ -44,9 +52,8 @@ Phases after v1.9.0 (phase 173 →; internal v1.9.1 →).
   no inventory data. The search it made is shown under each answer.
 - **Check the model**: 12 fixed questions with a score and speed, to compare
   models. Optional fields a server refuses are dropped automatically.
-- `docker-compose.yml`: optional **`llm`** service (llama.cpp, CPU, no published
-  port). It starts only when named: `docker compose up -d llm`. New `models/`
-  folder (ignored by git) and `.dockerignore`.
+- Optional **`llm`** service (llama.cpp, CPU, no published port), see phase 182.
+  New `models/` folder (ignored by git) and `.dockerignore`.
 - Questions run as background jobs, so a slow local model does not hit a reverse
   proxy timeout. They are not logged or stored on the server.
 - Tests: `tests/test_assistant.py`; the request format was also run against a

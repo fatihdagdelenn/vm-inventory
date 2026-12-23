@@ -554,29 +554,31 @@ Model tek bir iş yapar: soruyu filtrelere çevirir. Aramayı uygulama çalışt
 
 | Nerede | Adres |
 |---|---|
-| Aşağıdaki `llm` servisi | `http://llm:8080/v1`, model `yerel-model` |
-| Aynı sunucuda Ollama | `http://host.docker.internal:11434/v1` (Ollama `0.0.0.0` dinlemeli: `OLLAMA_HOST`) |
+| Docker'da yerel model, aşağıda | `http://llm:8080/v1`, model `yerel-model` |
+| Aynı sunucuda Ollama | `http://SUNUCU-IP:11434/v1` (Ollama `0.0.0.0` dinlemeli: `OLLAMA_HOST`) |
 | vLLM, LM Studio, başka makine | `http://10.0.0.5:8000/v1` |
 | OpenAI / Gemini / Anthropic | sayfada hazır seçenek |
 
 ### Docker'da yerel model, yalnız CPU
 
-Compose dosyasında bir `llm` servisi (llama.cpp) vardır. Yalnız adıyla çağrılınca başlar, dışarı port açmaz. Bir GGUF dosyasını `models/model.gguf` olarak koyun:
+Yalnız modeli bu sunucuda çalıştıracaksanız gerekir; API kullanıyorsanız atlayın. `docker-compose.llm.yml`, dışarı port açmayan bir `llm` servisi (llama.cpp) ekler. Bir GGUF dosyasını `models/model.gguf` olarak indirin, sonra dosyayı `.env`'de açın:
 
 ```bash
 mkdir -p models
 curl -fL -C - -o models/model.gguf \
   https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf
-docker compose up -d llm
+printf '\nCOMPOSE_FILE=docker-compose.yml:docker-compose.llm.yml\n' >> .env
+docker compose up -d
 docker compose logs -f llm        # "listening" = hazır
 ```
 
 - Örnek Qwen3 4B'dir (dosya yaklaşık 2,5 GB, 4 GB RAM ayırın). Türkçe seçenek, TÜBİTAK Bilge 9B'nin topluluk tarafından hazırlanmış instruct sürümüdür (yaklaşık 5,6 GB, 8 GB RAM ayırın; lisansını okuyun): `https://huggingface.co/tekneenes/RaceOfTech-Bilge-9B-Instruct-v2.2-GGUF/resolve/main/RaceOfTech-Bilge-9B-Instruct-v2.2-Q4_K_M.gguf`
 - Sonra **Yönetim → Asistan → Kaydet ve test et**, puan için **Modeli sına**.
 - Model değiştirmek: dosyayı değiştirin, `docker compose restart llm`.
-- Yeni bir model biçimi daha yeni sunucu isteyebilir: `docker compose pull llm && docker compose up -d llm`.
+- Yeni bir model biçimi daha yeni sunucu isteyebilir: `docker compose pull llm && docker compose up -d`.
 - **Kapalı ağ:** GGUF dosyasını `models/` klasörüne kopyalayın, imajı `docker save` / `docker load` ile taşıyın.
-- `docker compose down` bu servisi durdurmaz; `docker compose stop llm` ile durdurun.
+- Kaldırmak: `docker compose rm -sf llm`, sonra `.env`'deki `COMPOSE_FILE` satırını silin.
+- `docker-compose.override.yml` kullanıyorsanız o satırın sonuna `:docker-compose.override.yml` ekleyin; artık kendiliğinden okunmaz.
 
 ## 🏭 Üretim Ortamı Notları
 

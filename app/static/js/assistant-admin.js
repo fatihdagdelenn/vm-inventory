@@ -1,7 +1,7 @@
 /** Administration -> Assistant (phase 181): model address, test, model check. */
 const AskAdmin = {
   PRE: {                          // address presets; only a starting point for the form
-    docker: ['http://llm:8080/v1', 'yerel-model'], ollama: ['http://host.docker.internal:11434/v1', ''],
+    docker: ['http://llm:8080/v1', 'yerel-model'], ollama: ['http://' + location.hostname + ':11434/v1', ''],
     openai: ['https://api.openai.com/v1', ''], gemini: ['https://generativelanguage.googleapis.com/v1beta/openai', ''],
     anthropic: ['https://api.anthropic.com/v1', ''], custom: ['', ''],
   },
@@ -32,7 +32,7 @@ const AskAdmin = {
   /** Say plainly whether questions leave the network. */
   where() {
     let h = ''; try { h = new URL(AskAdmin.el('asUrl').value).hostname; } catch (e) { /* being typed */ }
-    const inside = !h || !h.includes('.') || /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.)/.test(h) || /\.(lan|local|internal|intranet)$/.test(h);
+    const inside = !h || h === location.hostname || !h.includes('.') || /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.)/.test(h) || /\.(lan|local|internal|intranet)$/.test(h);
     AskAdmin.el('asOut').classList.toggle('d-none', inside);
   },
   form() {
