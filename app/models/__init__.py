@@ -7,3 +7,4 @@ from .audit import AuditLog
 from .physical import PhysicalDevice, PhysicalDeviceHistory, HostSupplement
 from .lifecycle import OsLifecycle, LifecycleOverride
 from .vuln import VulnAdvisory, VulnCve, VulnCveStat, VulnKernelAbi, VulnKev, VmVuln
+from .notify import NotifyAlert, NotifyChannel, NotifyMessage, NotifyRule

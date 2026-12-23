@@ -115,6 +115,11 @@ def start_scheduler():
     from ..services.vuln_service import scheduled_boot as _vuln_boot
     scheduler.add_job(_vuln_boot, trigger="date", run_date=now_local() + timedelta(seconds=150),
                       id="vuln_sync_boot", replace_existing=True)
+    # Notifications: evaluate the rules on the local DB and deliver the outbox.
+    # Without channels / rules a round is a couple of empty queries.
+    from ..services.notify_service import tick as _notify_tick
+    scheduler.add_job(_notify_tick, trigger="interval", minutes=1, id="notify_tick",
+                      max_instances=1, coalesce=True, replace_existing=True)
     scheduler.start()
     # Reload persistent scheduled reports from the DB into the scheduler.
     # (They used to be in-memory and were lost on every restart.)

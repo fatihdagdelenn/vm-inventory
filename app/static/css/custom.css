@@ -1683,3 +1683,55 @@ html.theme-dark .form-text { color: var(--text-muted); }
 }
 #vmTable tr:hover .vm-open { opacity: 1; }
 .vm-open:hover, .vm-open:focus-visible { opacity: 1; color: #fff; background: var(--accent); }
+
+/* Notifications (phase 179) */
+.nt-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.5rem; padding: .7rem 1rem; }
+.nt-bar-f { display: flex; align-items: center; gap: .5rem; position: relative; }
+.nt-bar-f .form-label { margin: 0; white-space: nowrap; font-size: .82rem; color: var(--text-muted); }
+.nt-grow { flex: 1 1 320px; max-width: 640px; }
+.nt-hint { font-size: .76rem; color: var(--text-muted); white-space: nowrap; }
+.nt-hint .btn { font-size: .76rem; vertical-align: baseline; }
+.nt-row { display: flex; align-items: center; gap: .75rem; padding: .6rem 1rem; border-top: 1px solid var(--border); }
+.nt-row:first-child { border-top: 0; }
+.nt-ic { font-size: 1.15rem; color: var(--accent); width: 1.4rem; text-align: center; }
+.nt-main { flex: 1; min-width: 0; }
+.nt-name { font-weight: 600; font-size: .9rem; }
+.nt-sub { font-size: .77rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nt-err { font-size: .77rem; color: #d05339; }
+html.theme-dark .nt-err { color: #f08b72; }
+.nt-act { display: flex; align-items: center; white-space: nowrap; }
+.nt-act .btn-link { padding: .2rem .4rem; }
+.nt-row.nt-off .nt-main, .nt-row.nt-off .nt-ic, .nt-chs .nt-off { opacity: .5; }
+.nt-chs { display: flex; gap: .45rem; color: var(--text-muted); }
+.nt-state { display: inline-block; font-size: .68rem; font-weight: 600; padding: 0 .45rem; line-height: 1.5; border-radius: 9px; vertical-align: 1px; }
+.nt-st-ok { background: rgba(46,167,127,.16); color: #1f8f6a; }
+.nt-st-bad { background: rgba(224,106,79,.16); color: #d05339; }
+.nt-st-new, .nt-st-off { background: rgba(100,116,139,.15); color: var(--text-muted); }
+.nt-st-open { background: rgba(214,161,46,.2); color: #a8740f; }
+html.theme-dark .nt-st-ok { color: #5cc9a3; } html.theme-dark .nt-st-bad { color: #f08b72; } html.theme-dark .nt-st-open { color: #e0b559; }
+.nt-empty { text-align: center; color: var(--text-muted); font-size: .87rem; padding: 1.8rem 1rem; }
+.nt-empty i { font-size: 1.5rem; opacity: .6; }
+.nt-types { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 1rem; }
+.nt-types:empty { display: none; }
+.nt-type { display: flex; flex-direction: column; align-items: center; gap: .25rem; padding: .7rem .3rem; font-size: .8rem;
+  border: 1px solid var(--border); border-radius: 8px; background: transparent; color: var(--text); }
+.nt-type i { font-size: 1.25rem; color: var(--text-muted); }
+.nt-type:hover, .nt-type.active { border-color: var(--accent); }
+.nt-type.active { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.nt-type.active i { color: var(--accent); }
+.nt-req { color: #d05339; }
+.nt-quiet input { max-width: 9rem; }
+.nt-picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.nt-pick input { position: absolute; opacity: 0; }
+.nt-pick span { display: inline-block; padding: .28rem .7rem; border: 1px solid var(--border); border-radius: 16px; font-size: .84rem; cursor: pointer; color: var(--text-muted); }
+.nt-pick input:checked + span { border-color: var(--accent); color: var(--text); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.nt-pick input:focus-visible + span { outline: 2px solid var(--accent); }
+.nt-pv { font-size: .82rem; border: 1px solid var(--border); border-radius: 8px; padding: .6rem .8rem; }
+.nt-view { border: 0; background: none; color: var(--text-muted); padding: .2rem .1rem; margin-right: 1.2rem; font-weight: 500; border-bottom: 2px solid transparent; }
+.nt-view.active { color: var(--text); border-bottom-color: var(--accent); }
+.nt-n { font-size: .75rem; color: var(--text-muted); }
+.nt-log { max-height: 26rem; overflow-y: auto; }
+.nt-table td { font-size: .85rem; padding: .45rem 1rem; }
+.nt-table a { color: inherit; }
+.nt-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: .55rem; background: #3b9bff; }
+.nt-dot.nt-warning { background: #d6a12e; } .nt-dot.nt-critical { background: #e0533d; }

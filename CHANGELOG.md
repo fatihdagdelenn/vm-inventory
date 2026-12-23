@@ -30,6 +30,33 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 Phases after v1.9.0 (phase 173 →; internal v1.9.1 →).
 
+### 🔔 Notifications (phase 179)
+- New tab **Administration → Notifications**: channels, rules, open alerts and
+  a delivery log. No new dependency, nothing to add to `.env`.
+- **Channels**: e-mail (SMTP), Telegram, Matrix, Slack-compatible webhook
+  (Slack / Mattermost / Rocket.Chat), Microsoft Teams (Workflows webhook) and
+  a generic JSON webhook with an optional HMAC signature. Secrets are stored
+  encrypted and never returned to the browser. Optional proxy per HTTP channel.
+- **Rules**: platform sync failing, host unreachable, datastore / guest disk
+  filling up, VM without a recent backup, old snapshot, actively exploited
+  CVE, OS end of support, failed sign-ins; VM deleted / created / stopped /
+  resized / migrated; daily summary. Threshold, cluster and name filters, and
+  a **preview** of what matches right now. One click adds a recommended set.
+- **Against noise**: an ongoing condition is reported once, then only at the
+  chosen reminder interval, with an optional "resolved" message; objects are
+  grouped into one message (15 lines + "and N more"); quiet hours per channel
+  (critical passes); mute for maintenance; hidden clusters are left out unless
+  a rule names them.
+- **Delivery**: messages wait in an outbox and are retried after 1, 5, 15, 60,
+  180 and 360 minutes, also across restarts; rate-limit answers are honoured;
+  a wrong token or address fails at once with the reason in the log.
+- Tested with local HTTP and SMTP servers (`tests/test_notify.py`).
+- Limits: not tried against the real Telegram, Matrix, Teams or Slack
+  services. Rules run once a minute on **synchronised** data, so detection is
+  as fast as the sync interval. Guest disk usage is Proxmox-only (vCenter
+  reports allocated, not used, space here). Messages in an end-to-end
+  encrypted Matrix room are sent unencrypted.
+
 ### 🚪 Open a VM in vSphere / Proxmox (phase 178)
 - Asked: after finding a VM here, it had to be searched again in the
   virtualisation UI to change its CPU / RAM.

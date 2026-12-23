@@ -37,6 +37,7 @@
 - [Roles and permissions](#-roles-and-permissions)
 - [LDAP / Active Directory](#-ldap--active-directory-optional)
 - [Single sign-on (Keycloak, Entra ID…)](#-single-sign-on-openid-connect-optional)
+- [Notifications (e-mail, Telegram, Matrix…)](#-notifications)
 - [Production notes](#-production-notes)
 - [Troubleshooting](#-troubleshooting)
 - [Project layout](#-project-layout)
@@ -90,6 +91,7 @@ All of these are answered from one search box in well under a second. **No SSH a
 | 💽 **Per-disk view** | Every disk of a multi-disk VM is listed; a separate "Disks" sheet in exports |
 | ⏱️ **Migration-aware uptime** | Proxmox resets uptime on live migration (bugzilla #499); the real guest uptime is read from the agent when possible, otherwise boot time is carried across the migration |
 | 🗂️ **Pools / folders / tags** | vCenter resource pools & folders, Proxmox pools, platform tags (vCenter REST tags / Proxmox tags) — all searchable |
+| 🔔 **Notifications** | E-mail, Telegram, Matrix, Slack / Mattermost, Microsoft Teams, webhook: platform down, datastore full, missing backup, exploited CVE, deleted VM, daily summary… grouped, with reminders, quiet hours and retry |
 | 👥 **Role-based access** | Admin / Operator / Viewer + optional LDAP / AD login + **single sign-on** with any OpenID Connect provider (Keycloak, Microsoft Entra ID, ADFS, Authentik…), roles from provider groups |
 | 🔐 **Security** | Fernet-encrypted credentials, bcrypt, CSRF protection, sliding sessions, audit log |
 | 🌐 **Bilingual UI** | English and Turkish, switchable in the top bar; works fully offline (no CDN) |
@@ -331,7 +333,7 @@ If an agent cannot be installed (appliances, locked-down OSes), type the IP in t
 | **Change History** | Added / deleted / cloned / migrated VMs, per-field **old → new** values, category, source and **who did it**, with date range and filters — see below |
 | **Vulnerabilities** | Every CVE with an open finding: severity / CVSS, CISA KEV flag with due date, description, affected VMs (fixable / no fix / uncertain). Filters for severity, fix state and KEV; Excel / CSV export. `?vm=<id>` lists one VM's findings |
 | **Platforms** | Connections, manual sync, API error logs |
-| **Administration** *(admin)* | Users, audit log; **Synchronization** (full and usage sync intervals, 1–1440 min, applied immediately; console-access tracking); **OS Support** (lifecycle data, tracked products, extended-support exceptions); **Vulnerability Data** (download / upload, distributions to download, company certificate, VMs not verified and why); **Single Sign-On** (OpenID Connect provider, role mapping) |
+| **Administration** *(admin)* | Users, audit log; **Synchronization** (full and usage sync intervals, 1–1440 min, applied immediately; console-access tracking); **OS Support** (lifecycle data, tracked products, extended-support exceptions); **Vulnerability Data** (download / upload, distributions to download, company certificate, VMs not verified and why); **Single Sign-On** (OpenID Connect provider, role mapping); **Notifications** (channels, rules, open alerts, delivery log) |
 
 ## 🕵️ Change history: who, what, when?
 
@@ -469,7 +471,7 @@ The **?** button next to the search box shows all of this in the app, and **ever
 |---|---|
 | **Viewer** | See every screen and report |
 | **Operator** | + edit notes / owner / tags / manual IP, cluster visibility, aliases and UI addresses, physical devices, manual sync, scheduled reports |
-| **Admin** | + platforms, users, audit log, sync settings, single sign-on |
+| **Admin** | + platforms, users, audit log, sync settings, single sign-on, notifications |
 
 ## 🔗 LDAP / Active Directory (optional)
 
@@ -500,6 +502,27 @@ How it works: authorization code flow with PKCE; `state` and `nonce` in a short-
 - *Also end the provider session on logout* sends the browser to the provider's logout endpoint; add `https://<inventory address>/login` to the client's *Valid post logout redirect URIs*.
 - Provider certificate signed by the company CA: upload that CA under **Vulnerability Data → Company certificate**; SSO uses the same trust list.
 - A refused sign-in shows a short reason on the login page; the detail (missing group, wrong audience, expired request…) is in **Audit Log** as `login_failed`.
+
+## 🔔 Notifications
+
+**Administration → Notifications.** Add a channel (it is tested when you save), press **Add recommended**, done.
+
+| Channel | What it needs |
+|---|---|
+| **E-mail** | SMTP server, port, security (STARTTLS / TLS / none), sender, recipients; user and password if the server asks |
+| **Telegram** | Token from `@BotFather` and the chat id (add the bot to the group; group ids start with `-`); topic id for forum groups |
+| **Matrix** | Homeserver address, access token of a separate account, room id (`!…`) or alias (`#…`). Invite the account; the invitation is accepted automatically |
+| **Slack / Mattermost / Rocket.Chat** | *Incoming webhook* address |
+| **Microsoft Teams** | Address of a **Workflows** flow that posts to a channel when a webhook request is received |
+| **Webhook** | Any address that accepts a JSON POST; optional bearer token and signing secret (`X-VMI-Signature`, HMAC-SHA256) |
+
+- **Rule** = what happened + threshold + where to send. *Only these clusters* and *Excluded names* (`test-*`) narrow it; **Preview** lists what matches now. Clusters hidden in the inventory are skipped unless the rule names them.
+- An ongoing condition is reported once and then at the reminder interval; optionally also when it ends. Many objects make one message.
+- **Quiet hours** hold back everything except critical messages until the period ends. **Mute** stops messages during maintenance.
+- **Application address** is used for the links in messages: enter the address users open.
+- A failed delivery is retried for about 10 hours; the reason is under **Delivery log**.
+- Checks run every minute on synchronised data, so a problem is reported after the next sync, not the moment it happens. This does not replace a monitoring system.
+- **Offline networks:** e-mail and an internal Matrix / Mattermost work as they are; Telegram, Slack and Teams need a **proxy** with internet access (field in the channel). For a server certificate signed by the company CA, upload the CA under **Vulnerability Data → Company certificate**.
 
 ## 🏭 Production notes
 
@@ -579,7 +602,7 @@ vm-inventory/
 │   ├── models/              # ORM: inventory, physical, lifecycle, vulnerability data, users, audit
 │   ├── core/                # security, search engine, scheduler, OS identity, version compare, outbound HTTP
 │   ├── collectors/          # vmware_collector (pyVmomi), proxmox_collector (proxmoxer)
-│   ├── services/            # sync (diffing, actor matching), lifecycle, vulnerabilities, reports, ldap, sso (OpenID Connect)
+│   ├── services/            # sync (diffing, actor matching), lifecycle, vulnerabilities, reports, ldap, sso (OpenID Connect), notifications
 │   ├── api/                 # REST endpoints (vms, hosts, clusters, platforms, physical, lifecycle, vulns, …)
 │   ├── resources/           # bundled data: OS lifecycle seed, Debian kernel ABI table
 │   ├── templates/           # Jinja2 HTML templates

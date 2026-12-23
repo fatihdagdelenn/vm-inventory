@@ -7,6 +7,7 @@
   <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabLifecycle" data-i18n="lc.tab">İşletim Sistemi Desteği</a></li>
   <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabVuln" data-i18n="vd2.tab">Zafiyet Verisi</a></li>
   <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabSso" data-i18n="sso.tab">Tek Oturum Açma</a></li>
+  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabNotify" data-i18n="nt.tab">Bildirimler</a></li>
 </ul>
 <div class="tab-content">
   <div class="tab-pane fade show active" id="tabUsers">
@@ -368,7 +369,73 @@
     </div>
   </div>
 </div>
+
+<div class="tab-pane fade" id="tabNotify">
+  <div class="card panel mb-3"><div class="card-body nt-bar">
+    <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="ntEnabled">
+      <label class="form-check-label" for="ntEnabled" data-i18n="nt.enabled">Bildirimler açık</label></div>
+    <div class="nt-bar-f"><label class="form-label" for="ntLang" data-i18n="nt.lang">Mesaj dili</label>
+      <select id="ntLang" class="form-select form-select-sm"><option value="tr">Türkçe</option><option value="en">English</option></select></div>
+    <div class="nt-bar-f nt-grow"><label class="form-label" for="ntBase" data-i18n="nt.base">Uygulama adresi</label>
+      <input id="ntBase" class="form-control form-control-sm">
+      <span id="ntBaseHint" class="nt-hint"><span data-i18n="nt.baseHint">Mesajlardaki linkler için gerekli.</span>
+        <button type="button" class="btn btn-link btn-sm p-0" id="ntBaseUse" data-i18n="nt.baseUse">Bu adresi kullan</button></span></div>
+    <div class="dropdown ms-auto"><button class="btn btn-sm btn-outline-secondary dropdown-toggle" id="ntMuteBtn" data-bs-toggle="dropdown"></button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        <li><button class="dropdown-item" onclick="Notify.mute(60)" data-i18n="nt.m1">1 saat</button></li>
+        <li><button class="dropdown-item" onclick="Notify.mute(240)" data-i18n="nt.m4">4 saat</button></li>
+        <li><button class="dropdown-item" onclick="Notify.mute(720)" data-i18n="nt.m12">12 saat</button></li>
+        <li><button class="dropdown-item" onclick="Notify.mute(1440)" data-i18n="nt.m24">1 gün</button></li>
+        <li id="ntMuteOff"><button class="dropdown-item fw-semibold" onclick="Notify.mute(0)" data-i18n="nt.unmute">Susturmayı kaldır</button></li>
+      </ul></div>
+  </div></div>
+  <div class="row g-3">
+    <div class="col-xl-5"><div class="card panel h-100">
+      <div class="card-header d-flex align-items-center"><span data-i18n="nt.channels">Kanallar</span>
+        <button class="btn btn-sm btn-primary ms-auto" onclick="Notify.openChannel()"><i class="bi bi-plus-lg"></i> <span data-i18n="nt.addChannel">Kanal Ekle</span></button></div>
+      <div id="ntChannels"></div></div></div>
+    <div class="col-xl-7"><div class="card panel h-100">
+      <div class="card-header d-flex align-items-center gap-2"><span class="me-auto" data-i18n="nt.rules">Kurallar</span>
+        <button class="btn btn-sm btn-outline-primary d-none" id="ntRecBtn" onclick="Notify.recommended()"><i class="bi bi-magic"></i> <span data-i18n="nt.addRec">Önerilenleri ekle</span></button>
+        <button class="btn btn-sm btn-primary" id="ntRuleBtn" onclick="Notify.openRule()"><i class="bi bi-plus-lg"></i> <span data-i18n="nt.addRule">Kural Ekle</span></button></div>
+      <div id="ntRules"></div></div></div>
+    <div class="col-12"><div class="card panel">
+      <div class="card-header d-flex align-items-center" id="ntViews">
+        <button class="nt-view" data-view="alerts" onclick="Notify.show('alerts')"><span data-i18n="nt.openAlerts">Açık uyarılar</span> <span id="ntOpenN" class="nt-n"></span></button>
+        <button class="nt-view" data-view="messages" onclick="Notify.show('messages')" data-i18n="nt.sentLog">Gönderim kaydı</button>
+        <button class="btn btn-sm btn-link ms-auto" onclick="Notify.load()" data-i18n-title="nt.refresh" title="Yenile"><i class="bi bi-arrow-clockwise"></i></button></div>
+      <div id="ntLog" class="nt-log"></div></div></div>
+  </div>
 </div>
+</div>
+
+<div class="modal fade" id="ntChModal" tabindex="-1"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content">
+  <div class="modal-header"><h5 class="modal-title" id="ntChTitle"></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body"><div id="ntChTypes" class="nt-types"></div><div id="ntChForm"></div></div>
+  <div class="modal-footer"><button class="btn btn-primary" id="ntChSave" onclick="Notify.saveChannel()" data-i18n="nt.saveTest">Kaydet ve test et</button></div>
+</div></div></div>
+
+<div class="modal fade" id="ntRlModal" tabindex="-1"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content">
+  <div class="modal-header"><h5 class="modal-title" id="ntRlTitle"></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <div class="mb-3"><label class="form-label" for="ntREvent" data-i18n="nt.event">Ne olunca</label><select id="ntREvent" class="form-select"></select></div>
+    <div class="row g-3 mb-3" id="ntRParams"></div>
+    <div class="mb-3"><label class="form-label" data-i18n="nt.where">Nereye</label><div id="ntRChannels" class="nt-picks"></div></div>
+    <div class="row g-3 mb-3" id="ntRStateOpts">
+      <div class="col-12"><label class="form-label" for="ntRRepeat" data-i18n="nt.repeat">Sürüyorsa hatırlat</label><select id="ntRRepeat" class="form-select"></select></div>
+      <div class="col-12" id="ntRResWrap"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="ntRResolved">
+        <label class="form-check-label" for="ntRResolved" data-i18n="nt.sendRes">Durum bitince de haber ver</label></div></div></div>
+    <div class="row g-3 mb-3">
+      <div class="col-12" id="ntRClWrap"><label class="form-label" for="ntRClusters" data-i18n="nt.clusters">Yalnızca şu cluster'lar</label>
+        <input id="ntRClusters" class="form-control" data-i18n-ph="nt.clustersPh" placeholder="boş: gizlenmemiş tüm cluster'lar"></div>
+      <div class="col-12"><label class="form-label" for="ntRExclude" data-i18n="nt.exclude">Hariç tutulan adlar</label>
+        <input id="ntRExclude" class="form-control" placeholder="iso-*, test-*"></div>
+      <div class="col-12"><label class="form-label" for="ntRName" data-i18n="nt.ruleName">Kural adı</label><input id="ntRName" class="form-control" maxlength="120"></div></div>
+    <div id="ntPreview"></div>
+  </div>
+  <div class="modal-footer"><button class="btn btn-outline-secondary me-auto" onclick="Notify.preview()"><i class="bi bi-eye"></i> <span data-i18n="nt.preview">Önizle</span></button>
+    <button class="btn btn-primary" onclick="Notify.saveRule()" data-i18n="pl.save">Kaydet</button></div>
+</div></div></div>
 
 <div class="modal fade" id="userModal" tabindex="-1">
   <div class="modal-dialog">
@@ -394,4 +461,4 @@
   </div>
 </div>
 {% endblock %}
-{% block scripts %}<script src="/static/js/settings.js?v={{ asset_version }}"></script>{% endblock %}
+{% block scripts %}<script src="/static/js/notify.js?v={{ asset_version }}"></script><script src="/static/js/settings.js?v={{ asset_version }}"></script>{% endblock %}

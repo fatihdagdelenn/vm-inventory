@@ -37,6 +37,7 @@
 - [Roller ve Yetkiler](#-roller-ve-yetkiler)
 - [LDAP / Active Directory](#-ldap--active-directory-opsiyonel)
 - [Tek oturum açma (Keycloak, Entra ID…)](#-tek-oturum-açma-openid-connect-opsiyonel)
+- [Bildirimler (e-posta, Telegram, Matrix…)](#-bildirimler)
 - [Üretim Ortamı Notları](#-üretim-ortamı-notları)
 - [Sorun Giderme](#-sorun-giderme)
 - [Proje Yapısı](#-proje-yapısı)
@@ -90,6 +91,7 @@ Bu soruların hepsi tek arama kutusundan, saniyeden kısa sürede yanıtlanır. 
 | ⏱️ **Göç-farkında uptime** | Proxmox'un uptime sayacı canlı göçte sıfırlanır (bugzilla #499). Gerçek misafir uptime'ı mümkünse QEMU ajanından okunur, değilse göç boyunca boot zamanı taşınır — gerçek yeniden başlatmada sıfırlanır |
 | 🗂️ **Pool / klasör / etiket** | vCenter resource pool & klasör, Proxmox pool; platform etiketleri (vCenter REST tag / Proxmox tags) — hepsi aranır, filtrelenir ve gösterilir |
 | 🧰 **Kolon seçici** | VM listesinde görünür kolonları tek menüden seçme (tercih tarayıcıda hatırlanır) |
+| 🔔 **Bildirimler** | E-posta, Telegram, Matrix, Slack / Mattermost, Microsoft Teams, webhook: platform erişilemiyor, datastore doluyor, yedek yok, istismar edilen CVE, silinen VM, günlük özet… gruplanmış, hatırlatmalı, sessiz saatli, yeniden denemeli |
 | 👥 **Rol bazlı yetki** | Admin / Operatör / Görüntüleyici + opsiyonel LDAP/AD girişi + OpenID Connect destekleyen herhangi bir sağlayıcıyla (Keycloak, Microsoft Entra ID, ADFS, Authentik…) **tek oturum açma**, roller sağlayıcı gruplarından |
 | 🏷️ **Manuel zenginleştirme** | VM'lere not, sahip, ortam ve etiket atama; ayrıca platformdan gelen açıklama (vCenter annotation / Proxmox description) "Platform Notu" olarak gösterilir |
 | 🔐 **Güvenlik** | Fernet ile şifreli kimlik bilgisi saklama, bcrypt, CSRF koruması, kayan oturum (son hareketten itibaren zaman aşımı), audit log |
@@ -335,7 +337,7 @@ Dashboard'daki **"Dikkat Gerektirenler"** kartından *"Agent/Tools kurulu olmaya
 | **Geçmiş** | Envanter değişiklikleri: eklenen/silinen/klonlanan/göç eden VM'ler, alan bazında **eski→yeni** değerler, **kategori** (Donanım/Disk/Ağ/Güç/Göç/Yaşam Döngüsü), **kaynak** (platform/cluster/host/VM ID) ve **kim yaptı** (kullanıcı). Kategori ve varlık türüne göre filtrelenir. Ayrıntı için aşağıdaki "[Değişiklik Geçmişi: Kim, Neyi, Ne Zaman?](#-değişiklik-geçmişi-kim-neyi-ne-zaman)" bölümüne bakın |
 | **Zafiyetler** | Açık bulgusu olan her CVE: önem / CVSS, son tarihli CISA KEV işareti, açıklama, etkilenen VM'ler (düzeltilebilir / düzeltmesiz / belirsiz). Önem, düzeltme durumu ve KEV filtreleri; Excel / CSV. `?vm=<id>` tek VM'in bulgularını listeler |
 | **Platformlar** | Bağlantı yönetimi, manuel senkronizasyon, API hata logları |
-| **Yönetim** *(admin)* | Kullanıcılar ve audit log; **Senkronizasyon** (tam ve kullanım senkron aralıkları 1–1440 dk, anında uygulanır; konsol erişimi takibi ve temizliği); **İşletim Sistemi Desteği** (yaşam döngüsü verisi, takip edilen ürünler, uzatılmış destek istisnaları); **Zafiyet Verisi** (indirme / yükleme, indirilecek dağıtımlar, kurum sertifikası, doğrulanamayan VM'ler ve nedenleri); **Tek Oturum Açma** (OpenID Connect sağlayıcısı, rol eşleme) |
+| **Yönetim** *(admin)* | Kullanıcılar ve audit log; **Senkronizasyon** (tam ve kullanım senkron aralıkları 1–1440 dk, anında uygulanır; konsol erişimi takibi ve temizliği); **İşletim Sistemi Desteği** (yaşam döngüsü verisi, takip edilen ürünler, uzatılmış destek istisnaları); **Zafiyet Verisi** (indirme / yükleme, indirilecek dağıtımlar, kurum sertifikası, doğrulanamayan VM'ler ve nedenleri); **Tek Oturum Açma** (OpenID Connect sağlayıcısı, rol eşleme); **Bildirimler** (kanallar, kurallar, açık uyarılar, gönderim kaydı) |
 
 ## 🕵️ Değişiklik Geçmişi: Kim, Neyi, Ne Zaman?
 
@@ -486,7 +488,7 @@ Arama kutusundaki **?** butonu bu bilgileri arayüzde, **tıklanınca uygulanan 
 |---|---|
 | **Görüntüleyici** | Tüm ekranları ve raporları görüntüleme |
 | **Operatör** | + Not/sahip/etiket/elle IP düzenleme, cluster görünürlüğü / takma adı / arayüz adresi, fiziksel cihazlar, manuel senkronizasyon, zamanlanmış rapor |
-| **Admin** | + Platform yönetimi, kullanıcı yönetimi, audit log, tek oturum açma |
+| **Admin** | + Platform yönetimi, kullanıcı yönetimi, audit log, tek oturum açma, bildirimler |
 
 ## 🔗 LDAP / Active Directory (opsiyonel)
 
@@ -517,6 +519,27 @@ Nasıl çalışır: PKCE'li authorization code akışı; `state` ve `nonce` kıs
 - *Çıkışta sağlayıcıdaki oturumu da kapat* tarayıcıyı sağlayıcının çıkış adresine gönderir; istemcinin *Valid post logout redirect URIs* alanına `https://<envanter adresi>/login` ekleyin.
 - Sağlayıcının sertifikası şirket CA'sıyla imzalıysa o CA'yı **Zafiyet Verisi → Şirket sertifikası**'ndan yükleyin; SSO aynı güven listesini kullanır.
 - Reddedilen girişte giriş sayfası kısa bir neden gösterir; ayrıntı (grup yok, audience yanlış, istek süresi doldu…) **Audit Log**'da `login_failed` olarak durur.
+
+## 🔔 Bildirimler
+
+**Yönetim → Bildirimler.** Kanal ekleyin (kaydederken test edilir), **Önerilenleri ekle**'ye basın, bitti.
+
+| Kanal | Gerekenler |
+|---|---|
+| **E-posta** | SMTP sunucusu, port, güvenlik (STARTTLS / TLS / yok), gönderen, alıcılar; sunucu istiyorsa kullanıcı ve parola |
+| **Telegram** | `@BotFather`'dan alınan token ve sohbet kimliği (botu gruba ekleyin; grup kimlikleri `-` ile başlar); konulu gruplarda konu kimliği |
+| **Matrix** | Homeserver adresi, ayrı bir hesabın access token'ı, oda kimliği (`!…`) ya da takma adı (`#…`). Hesabı odaya davet edin; daveti uygulama kabul eder |
+| **Slack / Mattermost / Rocket.Chat** | *Incoming webhook* adresi |
+| **Microsoft Teams** | Webhook isteği gelince kanala yazan bir **Workflows** akışının adresi |
+| **Webhook** | JSON POST kabul eden herhangi bir adres; isteğe bağlı bearer token ve imza anahtarı (`X-VMI-Signature`, HMAC-SHA256) |
+
+- **Kural** = ne oldu + eşik + nereye. *Yalnızca şu cluster'lar* ve *Hariç tutulan adlar* (`test-*`) daraltır; **Önizle** şu an uyanları listeler. Envanterde gizlenen cluster'lar, kural adını vermedikçe atlanır.
+- Süren bir durum bir kez, sonra hatırlatma aralığında bildirilir; istenirse bitince de haber verilir. Çok sayıda nesne tek mesajda toplanır.
+- **Sessiz saatler** kritik dışındaki mesajları aralık bitene kadar bekletir. **Sustur** bakım sırasında mesajları durdurur.
+- **Uygulama adresi** mesajlardaki linkler içindir: kullanıcıların açtığı adresi yazın.
+- Gönderilemeyen mesaj yaklaşık 10 saat boyunca yeniden denenir; nedeni **Gönderim kaydı**'nda yazar.
+- Kontroller dakikada bir, senkronize edilmiş veri üzerinde çalışır; sorun olduğu anda değil, sonraki senkrondan sonra bildirilir. İzleme (monitoring) sisteminin yerine geçmez.
+- **Kapalı ağ:** e-posta ve iç ağdaki Matrix / Mattermost olduğu gibi çalışır; Telegram, Slack ve Teams internete çıkan bir **proxy** ister (kanalda alanı var). Sunucu sertifikası şirket CA'sıyla imzalıysa CA'yı **Zafiyet Verisi → Şirket sertifikası**'ndan yükleyin.
 
 ## 🏭 Üretim Ortamı Notları
 
@@ -597,7 +620,7 @@ vm-inventory/
 │   ├── models/              # ORM: envanter, fiziksel, yaşam döngüsü, zafiyet verisi, kullanıcılar, audit
 │   ├── core/                # güvenlik, arama motoru, zamanlayıcı, OS tanıma, sürüm karşılaştırma, dış HTTP
 │   ├── collectors/          # vmware_collector (pyVmomi), proxmox_collector (proxmoxer)
-│   ├── services/            # sync (fark analizi, kim yaptı), yaşam döngüsü, zafiyetler, raporlar, ldap, sso (OpenID Connect)
+│   ├── services/            # sync (fark analizi, kim yaptı), yaşam döngüsü, zafiyetler, raporlar, ldap, sso (OpenID Connect), bildirimler
 │   ├── api/                 # REST endpoint'leri (vms, hosts, clusters, platforms, physical, lifecycle, vulns…)
 │   ├── resources/           # uygulamayla gelen veri: yaşam döngüsü seed'i, Debian çekirdek ABI tablosu
 │   ├── templates/           # Jinja2 HTML şablonları
