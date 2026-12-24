@@ -563,6 +563,7 @@ Soruyu önce uygulama okur ve çoğunu modele hiç sormadan, anında yanıtlar. 
 | Docker'da yerel model, aşağıda | `http://llm:8080/v1`, model `yerel-model` |
 | Aynı sunucuda Ollama | `http://SUNUCU-IP:11434/v1` (Ollama `0.0.0.0` dinlemeli: `OLLAMA_HOST`) |
 | vLLM, LM Studio, başka makine | `http://10.0.0.5:8000/v1` |
+| Kendi `/chat` yolu olan kurum içi LLM servisi | `https://llm.example.lan` ya da tam adres; model adını elle yazın |
 | OpenAI / Gemini / Anthropic | sayfada hazır seçenek |
 
 ### Docker'da yerel model, yalnız CPU

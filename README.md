@@ -546,6 +546,7 @@ The application reads the question itself and answers most of them at once, with
 | Local model in Docker, see below | `http://llm:8080/v1`, model `yerel-model` |
 | Ollama on the same server | `http://SERVER-IP:11434/v1` (Ollama must listen on `0.0.0.0`: `OLLAMA_HOST`) |
 | vLLM, LM Studio, another machine | `http://10.0.0.5:8000/v1` |
+| A company LLM service with its own `/chat` path | `https://llm.example.lan` or the full address; type the model name |
 | OpenAI / Gemini / Anthropic | presets on the page |
 
 ### Local model in Docker, CPU only

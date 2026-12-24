@@ -103,7 +103,8 @@ def warm(request: Request, user: User = Depends(get_current_user)):
 # ---------- admin ----------
 @router.get("/settings")
 def get_settings(db: Session = Depends(get_db), user: User = Depends(ADMIN)):
-    return llm.public(llm.config(db))
+    cfg = llm.config(db)
+    return {**llm.public(cfg), "inside": llm.inside(cfg["url"])}
 
 
 def _form(db, payload):
@@ -121,7 +122,7 @@ def put_settings(request: Request, payload: dict = Body(...), db: Session = Depe
     log_audit(db, user, "assistant_settings", target=cfg["url"][:200],
               detail=f"model={cfg['model'][:100]}, {'açık' if cfg['enabled'] else 'kapalı'}", request=request)
     db.commit()
-    return llm.public(cfg)
+    return {**llm.public(cfg), "inside": llm.inside(cfg["url"])}
 
 
 @router.post("/models")

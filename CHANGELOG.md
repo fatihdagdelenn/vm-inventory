@@ -30,6 +30,18 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 Phases after v1.9.0 (phase 173 →; internal v1.9.1 →).
 
+### 🔌 Company LLM gateways (phase 187)
+- A server that does not have `/chat/completions` directly under the address is
+  no longer a dead end: `/v1`, `/api` and a plain `/chat` are tried and the one
+  that answers is remembered. A full address ending in `/chat` works too.
+- Optional fields a strict gateway refuses (also when it lists them as
+  "Unknown field") are left out one by one, including the token limit.
+- Answers are read in the OpenAI, Ollama, streamed and wrapped shapes.
+- A reasoning model that cannot be told to answer directly gets a second try with
+  enough room, instead of "not in the expected format".
+- **List** says so when the server has no model list, instead of a bare 404.
+- "This address looks external" is decided by the IP address the name leads to.
+
 ### 🗣️ The assistant reads the question itself (phase 186)
 - "test adındaki makineleri getir" was answered as *environment = test* and
   "adında teste benzer isim geçen" as *name is not empty*: the small model's guess

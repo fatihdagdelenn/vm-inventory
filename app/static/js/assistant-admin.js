@@ -33,7 +33,8 @@ const AskAdmin = {
   /** Say plainly whether questions leave the network. */
   where() {
     let h = ''; try { h = new URL(AskAdmin.el('asUrl').value).hostname; } catch (e) { /* being typed */ }
-    const inside = !h || h === location.hostname || !h.includes('.') || /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.)/.test(h) || /\.(lan|local|internal|intranet)$/.test(h);
+    let was = ''; try { was = new URL((AskAdmin.saved || {}).url).hostname; } catch (e) { /* none saved */ }
+    const inside = !h || (h === was && AskAdmin.saved.inside) || h === location.hostname || !h.includes('.') || /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.)/.test(h) || /\.(lan|local|internal|intranet)$/.test(h);
     AskAdmin.el('asOut').classList.toggle('d-none', inside);
   },
   form() {

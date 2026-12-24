@@ -109,6 +109,73 @@ for code, word in ((401, "anahtarı"), (404, "404"), (429, "429"), (503, "yükle
     except llm.LlmError as exc:
         assert word in str(exc) and "sk-secret" not in str(exc), exc
 Fake.status = 200
+
+
+class Gate(BaseHTTPRequestHandler):
+    """A company gateway: only /chat, strict about fields, answers in its own shape."""
+    seen, allowed, reply, models = [], {"model", "messages"}, None, False
+
+    def log_message(self, *a):
+        pass
+
+    def out(self, code, obj, ctype="application/json"):
+        b = obj.encode() if isinstance(obj, str) else json.dumps(obj).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    def do_GET(self):
+        self.out(404, {"code": 404, "message": "The requested URL was not found on the server.", "status": "Not Found"})
+
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        Gate.seen.append((self.path, body))
+        if self.path != "/chat":
+            return self.do_GET()
+        extra = set(body) - Gate.allowed
+        if extra:
+            return self.out(422, {"code": 422, "errors": {"json": {k: ["Unknown field."] for k in sorted(extra)}}, "status": "Unprocessable Entity"})
+        if body["model"] == "gone":
+            return self.out(404, {"message": "Model 'gone' not found"})
+        rep = Gate.reply(body) if callable(Gate.reply) else Gate.reply
+        self.out(200, rep, "text/event-stream" if isinstance(rep, str) else "application/json")
+
+
+gate = ThreadingHTTPServer(("127.0.0.1", 0), Gate)
+threading.Thread(target=gate.serve_forever, daemon=True).start()
+G = f"http://127.0.0.1:{gate.server_port}"
+gc, PLAN = {**cfg, "url": G}, '{"target":"vms","filters":[]}'
+Gate.reply = {"choices": [{"message": {"content": PLAN}}]}
+assert llm.extract_json(llm.complete(gc, [], ap.PLAN_SCHEMA)["text"])["target"] == "vms" and set(Gate.seen[-1][1]) == {"model", "messages"}
+n = len(Gate.seen)
+llm.complete(gc, [], ap.PLAN_SCHEMA)
+assert len(Gate.seen) == n + 1 and Gate.seen[-1][0] == "/chat"                 # path and fields are remembered
+n = len(Gate.seen)
+llm.complete({**gc, "url": G + "/chat"}, [], ap.PLAN_SCHEMA)
+assert {p for p, _b in Gate.seen[n:]} == {"/chat"}                             # full address: nothing else is tried
+for shape in ({"message": {"content": PLAN}}, {"response": PLAN}, {"status": "ok", "data": {"answer": PLAN}}, {"result": json.loads(PLAN)},
+              'data: {"choices":[{"delta":{"content":"{\\"target\\":\\"vms\\","}}]}\n\ndata: {"choices":[{"delta":{"content":"\\"filters\\":[]}"}}]}\n\ndata: [DONE]\n'):
+    Gate.reply = shape
+    assert llm.extract_json(llm.complete(gc, [], ap.PLAN_SCHEMA)["text"]) == {"target": "vms", "filters": []}, shape
+Gate.allowed = {"model", "messages", "max_tokens", "stream"}
+llm._variants.clear()
+Gate.reply = lambda b: {"choices": [{"finish_reason": "stop" if b.get("max_tokens", 0) > 1000 else "length", "message": {"content": PLAN if b.get("max_tokens", 0) > 1000 else ""}}]}
+assert llm.complete(gc, [], ap.PLAN_SCHEMA)["text"] == PLAN                     # reasoning model: second try with room
+for c, word in (({**gc, "model": "gone"}, "gone"), ({**gc, "url": G + "/x"}, "Denenenler")):
+    try:
+        llm.complete(c, [], ap.PLAN_SCHEMA)
+        raise SystemExit("no error")
+    except llm.LlmError as exc:
+        assert word in str(exc), exc
+try:
+    llm.list_models(gc)
+    raise SystemExit("no error")
+except llm.LlmError as exc:
+    assert "elle yazın" in str(exc), exc
+assert llm.inside(G) and llm.inside("http://10.1.2.3/v1") and not llm.inside("https://8.8.8.8/v1") and not llm.inside("")
+llm._variants.clear()
 for text in ("sorry", "[1,2]", ""):
     try:
         llm.extract_json(text)
