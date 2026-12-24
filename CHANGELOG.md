@@ -30,6 +30,24 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 Phases after v1.9.0 (phase 173 →; internal v1.9.1 →).
 
+### 🔎 What is asked, about what (phase 188)
+- "10.0.0.5 hangi cluster'da" listed every cluster. The assistant now separates
+  the subject from the asked property: an address, a MAC, a host, a datastore, a
+  network or part of a name works like a machine name in "which cluster /
+  platform / host / datastore / VLAN", "where", "whose".
+- An IP address is looked up in machines, then hosts, then physical devices.
+- Several machines at once ("kafka hangi platformda"): the list with the asked
+  column, and the distribution in the sentence.
+- "web-05 proxmoxta mı", "is web-05 on ubuntu": yes or no.
+- "exchange sunucuları" was read as a typo of "changed", and words such as
+  "veritabanı" were swallowed so that every machine came back. A word used in the
+  inventory, or known to the assistant, is no typo any more; corrections are shown; filler
+  words are whole words now. The tests try 380 application and department names.
+- "exchange adı geçen makineler"; "dns / backup / log sunucuları" search the name.
+- Nothing found: names that start alike are offered.
+- A condition that does not exist for a list no longer returns the whole list.
+- Platform tags and guest notes count when a tag or a note is asked for.
+
 ### 🔌 Company LLM gateways (phase 187)
 - A server that does not have `/chat/completions` directly under the address is
   no longer a dead end: `/v1`, `/api` and a plain `/chat` are tried and the one

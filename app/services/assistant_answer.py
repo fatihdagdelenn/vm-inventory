@@ -108,6 +108,11 @@ def _match(rec, f):
     return hit != (op == "not")
 
 
+def fits(target, rec, f):
+    """Does one record meet one condition?"""
+    return _match(rec, _prepare(target, f))
+
+
 def _prepare(target, f):
     """Words of the question -> words of the records."""
     f = {**f, "field": ALIAS.get(target, {}).get(f["field"], f["field"])}
@@ -158,7 +163,7 @@ def select(db, plan, L, role="viewer", cache=None):
                 f = {**f, "value": f["value"].replace("=", "")}
             exact_os = f["field"] == "os" and f["value"].startswith("=")      # a bar of "by OS"
             f = {**f, "field": "os_name"} if exact_os else f
-            tok = None if exact_os else _token(f) if f["field"] in ("vuln", "kev", "cve") or f["field"] not in ("uptime", "age", "date", "dns", "arch", "support_until") else None
+            tok = None if exact_os else _token(f) if f["field"] in ("vuln", "kev", "cve") or f["field"] not in ("uptime", "age", "date", "dns", "arch", "support_until", "tag", "notes") else None
             m = re.match(r'-?(\w+):"?([^"]*)"?$', tok) if tok else None
             if m and (m.group(1) not in NUMERIC_MAP or NUM_RE.match(m.group(2)) or m.group(2) == "yok") and _field_condition(m.group(1), m.group(2)) is not None:
                 tokens.append(tok)
@@ -201,6 +206,11 @@ def select(db, plan, L, role="viewer", cache=None):
     recs = [r for r in recs if all(_match(r, f) for f in use)]
     wide = len(recs)
     recs = [r for r in recs if all(_match(r, f) for f in narrow)]
+    if rest and target == "vms" and all(f["field"] in ("tag", "notes") for f in rest):
+        # platform tags and guest notes count here too; the page link is only right when its search finds the same
+        q2 = " ".join([q] + [_token({**f, "value": f["value"].replace("=", "")}) or "" for f in rest]).strip()
+        if len(recs) == wide and len(loader(c, apply_vm_search(db.query(VirtualMachine), q2))) == len(recs):
+            q, rest = q2, []
     rest = rest or sev or len(recs) != wide                 # the list page would show more: no link
     if target == "snapshots" and plan["days"]:
         recs = [r for r in recs if (r["age"] or 0) >= plan["days"]]
@@ -323,14 +333,14 @@ def _table(target, recs, plan, L, limit, asked=()):
 
 
 # ---------- one object ----------
-ASK = [("ram", r"\bram|bellek|memory"), ("cpu", r"\bv?cpu|işlemci|çekirdek say"), ("disk", r"\bdisk"), ("ip", r"\bip\b|\bip[' ]?(?:si|sini|adres)|ipsi"), ("mac", r"\bmac\b"),
-       ("dns", r"\bdns"), ("host", r"\bhost|hangi (?:fiziksel|esxi|node)|nerede|which node"), ("cluster", r"cluster"), ("datastore", r"datastore|hangi depo"),
+ASK = [("ram", r"\bram|bellek|memory"), ("cpu", r"\bv?cpu|işlemci|çekirdek say"), ("disk", r"\bdisk"), ("ip", r"\bip\b|\bip[' ]?(?:si|sini|adres)|\bip(?:ler|leri|lerini|si|sini)\b"), ("mac", r"\bmac\b"),
+       ("dns", r"\bdns"), ("host", r"\bhost|hangi (?:fiziksel|esxi|node)|nere(?:de|si)|which node|\bwhere\b"), ("cluster", r"cluster|nere(?:de|si)|\bwhere\b"), ("datastore", r"datastore|hangi depo"),
        ("vlan", r"vlan"), ("network", r"\bağ|network"), ("os", r"işletim sistem|\bos\b|operating"), ("kernel", r"kernel|çekirdek sür"), ("owner", r"sahib|sahip|kime ait|kimin|owner|\bowns"),
        ("uptime", r"uptime|kaç gündür (?:açık|çalış)|ne zaman (?:açıl|başla|reboot|yeniden)|en son ne zaman (?:açıl|kapan)"), ("created", r"ne zaman (?:oluştur|kurul|açılmış)|kim (?:oluştur|kur|aç)|who created|when .*created"),
        ("backup", r"yede[kğ]|backup"), ("snap", r"snapshot"), ("cves", r"cve|zafiyet|açı[kğ](?:lar|ı var)|vulnerab"), ("support", r"destek|support|eol"), ("agent", r"agent|tools"),
        ("notes", r"\bnot(?:u|lar|es)?\b|açıklama"), ("tag", r"etiket|\btag"), ("status", r"açık mı|kapalı mı|çalışıyor mu|durum|is .* (?:running|up)|status"), ("pool", r"pool"), ("folder", r"klasör|folder"),
-       ("platform", r"platform|hangi vcenter"), ("vm_count", r"kaç (?:makine|vm|sunucu)|how many"), ("ram_free", r"boş ram|free ram"), ("disk_free", r"boş (?:alan|yer)|free space"), ("hardware", r"donanım|model|hardware"),
-       ("serial", r"seri"), ("location", r"konum|lokasyon|dolap|rack|location"), ("log", r"değiş|geçmiş|history|changed"), ("vmid", r"vm ?id")]
+       ("platform", r"platform|vcenter|vmware|proxmox|nere(?:de|si)|\bwhere\b"), ("vm_count", r"kaç (?:makine|vm|sunucu)|how many"), ("ram_free", r"boş ram|free ram"), ("disk_free", r"boş (?:alan|yer)|free space"), ("hardware", r"donanım|model|hardware"),
+       ("serial", r"seri"), ("location", r"nere(?:de|si)|\bwhere\b|konum|lokasyon|dolap|rack|location"), ("log", r"değiş|geçmiş|history|changed"), ("vmid", r"vm ?id")]
 
 
 def _asked(question):
@@ -396,6 +406,8 @@ def _profile(db, target, r, question, L, out):
         out["text"] = r["name"] + ": " + ", ".join(f"{i['l']} {fmt(i['v'], i['t'], L)}" for i in items if i["k"] in ("host_count", "vm_count", "cpu_usage", "ram_usage", "disk_usage", "disk_free", "status"))
     if target == "vms" and "created" in ask and not (made and made.actor) and re.search(r"\bkim\b|\bwho\b", question.lower()):
         out["notes"].append(L("Kimin oluşturduğu kayıtlı değil; uygulama bunu yalnız izlemeye başladıktan sonraki işlemler için bilir.", "Who created it is not recorded; that is known only for events since the application started watching."))
+    if hits and target == "hosts" and not re.search(r"düş|çök|dus|cok|kapan|kapat|bak[ıi]m|maint|fail|down|sığ|sig", question.lower()):
+        out["notes"] = [n for n in out["notes"] if not n.startswith(("Bu host", "If this host"))]
     if "log" in ask and out.get("log"):
         out["text"] = r["name"] + " · " + L("son değişiklik: ", "last change: ") + out["log"][0]["text"] + (f" ({out['log'][0]['who']})" if out["log"][0]["who"] else "")
     if target in ("hosts", "clusters") and re.search(r"düş(er|se)|çök|kapan[ıi]rsa|kapat[ıi]rsa|bak[ıi]ma|maintenance|gider?se|kaybed|fails?\b|goes down|lose", question.lower()):
@@ -581,8 +593,14 @@ def run(db, plan, lang="tr", question="", role="viewer", ents=()):
                            target, L(f"Bu koşullara uyan {tr} yok.", f"No {en} match."))
         out["next"] = _loosen(db, plan, L, role, cache)
         return out
-    if total == 1 and target in ("vms", "hosts", "clusters", "datastores", "platforms", "physical") and not plan["group_by"]:
+    if bad and len(bad) == len(plan["filters"]) and not (plan["sort"] or plan["group_by"] or plan["days"]):
+        # nothing of the question applies to this list: showing all of it would look like an answer
+        what = ", ".join(_cond_text(f, L) for f in bad)
+        return {**out, "total": 0, "url": "", "text": L(f"{what}: bu bilgi {tr} listesinde yok.", f"{what}: not known for {en}."), "notes": notes[:-len(bad)],
+                "next": [{"label": L(f"Hepsini göster ({total})", f"Show all ({total})"), "plan": {**plan, "filters": []}}]}
+    if total == 1 and target in ("vms", "hosts", "clusters", "datastores", "networks", "platforms", "physical"):
         _profile(db, target, recs[0], question, L, out)
+        out["chips"] = [c for c in out["chips"] if c["t"] != "g"]
         if re.search(r"\bkaç (?:tane )?(?:makine|sunucu|vm|host|cluster|datastore)|how many", question.lower()):
             out["text"] = L(f"1 {tr}. ", "One. ") + out["text"]
         out["next"] = _next(target, plan, 1, L, True)
@@ -614,7 +632,14 @@ def run(db, plan, lang="tr", question="", role="viewer", ents=()):
     else:
         out["text"] = L(f"{total} {tr}.", f"{total} {en}.")
     out["text"] = (lead + " " if lead else "") + out["text"]
-    if plan["group_by"]:
+    asked = _asked(question)
+    where = re.search(r"hang[iı]|nere(?:de|si)|kim|which|what|where|who", question.lower())
+    listed = plan["group_by"] and where and not plan["sort"] and total <= 20 and plan["group_by"] not in ("ip", "status")
+    if listed or (where and not plan["group_by"] and not plan.get("calc")):
+        out["text"] += _shared(recs, [plan["group_by"]] if listed else asked, plan, L)
+    if listed:
+        out["chips"] = [c for c in out["chips"] if c["t"] != "g"]
+    if plan["group_by"] and not listed:
         g = _groups(recs, plan, L)
         if g and not g["items"]:
             out.update(total=0, facts=[], text=L("Aynı IP'yi kullanan makine yok.", "No two machines share an IP address."))
@@ -630,8 +655,23 @@ def run(db, plan, lang="tr", question="", role="viewer", ents=()):
             out["next"] = _next(target, plan, total, L, False)
             return out
         notes.append(L("Bu listede o gruplama yok.", "This list cannot be grouped that way."))
-    out["table"] = _table(target, recs, plan, L, limit, _asked(question))
+    out["table"] = _table(target, recs, plan, L, limit, ([plan["group_by"]] if listed else []) + asked)
     out["next"] = _next(target, plan, total, L, False)
+    return out
+
+
+def _shared(recs, keys, plan, L):
+    """"kafka hangi clusterda": the asked property of several records in one sentence."""
+    out, used = "", {f["field"] for f in plan["filters"]} | {{"clusters": "cluster", "platforms": "platform", "hosts": "host", "datastores": "datastore", "networks": "network"}.get(plan["target"], "")}
+    for k in [k for k in dict.fromkeys(keys) if k in COLS and COLS[k][2] == "text" and k in recs[0] and k not in used][:3]:
+        n = OrderedDict()
+        for r in recs:
+            for v in {x.strip() for x in str(r[k] or "").split(",")}:
+                n[v] = n.get(v, 0) + 1
+        if len(n) <= 6:
+            lab = COLS[k][0 if L("tr", "en") == "tr" else 1]
+            top = sorted(n.items(), key=lambda x: -x[1])
+            out += f" {lab}: " + (", ".join(f"{v or L('(boş)', '(empty)')} ({c})" for v, c in top) if len(n) > 1 else (top[0][0] or "—")) + "."
     return out
 
 

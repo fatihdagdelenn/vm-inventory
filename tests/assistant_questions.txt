@@ -428,3 +428,153 @@ hangi platformda kaç makine var => vms; by platform
 which cluster has the most machines => clusters; sort vm_count desc
 linux vms that have been up for more than 100 days => vms; os is linux; uptime gt 100
 list snapshots of web servers => snapshots; ? web
+10.20.13.15 hangi cluster da => clusters; ip is =10.20.13.15
+10.20.13.15 hangi clusterda => vms; ip is =10.20.13.15; by cluster
+10.20.13.15 hangi platformda => vms; ip is =10.20.13.15; by platform
+10.20.13.15 hangi platform => platforms; ip is =10.20.13.15
+10.20.13.15 hangi hostta => vms; ip is =10.20.13.15; by host
+10.20.13.15 hangi datastoreda => vms; ip is =10.20.13.15; by datastore
+10.20.13.15 hangi vlanda => vms; ip is =10.20.13.15; by vlan
+10.20.13.15 hangi ağda => vms; ip is =10.20.13.15; by network
+10.20.13.15 kimin => vms?; ip is =10.20.13.15
+10.20.13.15 kime ait => vms?; ip is =10.20.13.15
+10.20.13.15 nerede => vms?; ip is =10.20.13.15
+10.20.13.15 ne => vms?; ip is =10.20.13.15
+10.20.13.15 hangi makine => vms; ip is =10.20.13.15
+10.20.13.15 çalışıyor mu => vms; ip is =10.20.13.15; by status
+10.20.13.15 işletim sistemi ne => vms?; ip is =10.20.13.15
+10.20.13.15 platformu ne => platforms; ip is =10.20.13.15
+10.20.13.15 clusterı ne => clusters; ip is =10.20.13.15
+kafka-03 hangi cluster da => clusters; ? kafka-03
+kafka-03 hangi clusterda => clusters; ? kafka-03
+kafka-03 hangi platformda => platforms; ? kafka-03
+kafka-03 hangi platform => platforms; ? kafka-03
+kafka-03 hangi hostta => hosts; ? kafka-03
+kafka-03 hangi datastoreda => datastores; ? kafka-03
+kafka-03 hangi vlanda => networks; ? kafka-03
+kafka-03 hangi ağda => vms?; ? kafka-03
+kafka-03 kimin => vms?; ? kafka-03
+kafka-03 kime ait => vms?; ? kafka-03
+kafka-03 nerede => vms?; ? kafka-03
+kafka-03 ne => vms?; ? kafka-03
+kafka-03 hangi makine => vms; ? kafka-03
+kafka-03 çalışıyor mu => vms; by status; ? kafka-03
+kafka-03 işletim sistemi ne => vms?; os is kafka-03
+kafka-03 platformu ne => platforms; platform is kafka-03
+kafka-03 clusterı ne => clusters; cluster is kafka-03
+kafka hangi cluster da => clusters; ? kafka
+kafka hangi clusterda => clusters; ? kafka
+kafka hangi platformda => platforms; ? kafka
+kafka hangi platform => platforms; ? kafka
+kafka hangi hostta => hosts; ? kafka
+kafka hangi datastoreda => datastores; ? kafka
+kafka hangi vlanda => networks; ? kafka
+kafka hangi ağda => vms?; ? kafka
+kafka kimin => vms?; ? kafka
+kafka kime ait => vms?; ? kafka
+kafka nerede => vms?; ? kafka
+kafka ne => vms?; ? kafka
+kafka hangi makine => vms; ? kafka
+kafka çalışıyor mu => vms; by status; ? kafka
+kafka işletim sistemi ne => vms?; os is kafka
+kafka platformu ne => platforms; platform is kafka
+kafka clusterı ne => clusters; cluster is kafka
+10.20.0.12 hangi cluster da => clusters; ip is =10.20.0.12
+10.20.0.12 hangi clusterda => vms; ip is =10.20.0.12; by cluster
+10.20.0.12 hangi platformda => vms; ip is =10.20.0.12; by platform
+10.20.0.12 hangi platform => platforms; ip is =10.20.0.12
+10.20.0.12 hangi hostta => vms; ip is =10.20.0.12; by host
+10.20.0.12 hangi datastoreda => vms; ip is =10.20.0.12; by datastore
+10.20.0.12 hangi vlanda => vms; ip is =10.20.0.12; by vlan
+10.20.0.12 hangi ağda => vms; ip is =10.20.0.12; by network
+10.20.0.12 kimin => vms?; ip is =10.20.0.12
+10.20.0.12 kime ait => vms?; ip is =10.20.0.12
+10.20.0.12 nerede => vms?; ip is =10.20.0.12
+10.20.0.12 ne => vms?; ip is =10.20.0.12
+10.20.0.12 hangi makine => vms; ip is =10.20.0.12
+10.20.0.12 çalışıyor mu => vms; ip is =10.20.0.12; by status
+10.20.0.12 işletim sistemi ne => vms?; ip is =10.20.0.12
+10.20.0.12 platformu ne => platforms; ip is =10.20.0.12
+10.20.0.12 clusterı ne => clusters; ip is =10.20.0.12
+00:50:56:45:be:4f hangi cluster da => clusters; mac is 00:50:56:45:be:4f
+00:50:56:45:be:4f hangi clusterda => vms; mac is 00:50:56:45:be:4f; by cluster
+00:50:56:45:be:4f hangi platformda => vms; mac is 00:50:56:45:be:4f; by platform
+00:50:56:45:be:4f hangi platform => platforms; mac is 00:50:56:45:be:4f
+00:50:56:45:be:4f hangi hostta => vms; mac is 00:50:56:45:be:4f; by host
+00:50:56:45:be:4f hangi datastoreda => vms; mac is 00:50:56:45:be:4f; by datastore
+00:50:56:45:be:4f hangi vlanda => vms; mac is 00:50:56:45:be:4f; by vlan
+00:50:56:45:be:4f hangi ağda => vms; mac is 00:50:56:45:be:4f; by network
+00:50:56:45:be:4f kimin => vms?; mac is 00:50:56:45:be:4f
+00:50:56:45:be:4f kime ait => vms?; mac is 00:50:56:45:be:4f
+00:50:56:45:be:4f nerede => vms?; mac is 00:50:56:45:be:4f
+00:50:56:45:be:4f ne => vms?; mac is 00:50:56:45:be:4f
+00:50:56:45:be:4f hangi makine => vms; mac is 00:50:56:45:be:4f
+00:50:56:45:be:4f çalışıyor mu => vms; mac is 00:50:56:45:be:4f; by status
+00:50:56:45:be:4f işletim sistemi ne => vms?; mac is 00:50:56:45:be:4f
+00:50:56:45:be:4f platformu ne => platforms; mac is 00:50:56:45:be:4f
+00:50:56:45:be:4f clusterı ne => clusters; mac is 00:50:56:45:be:4f
+10.20.13.15 ip'li makine hangi platformda => vms; ip is =10.20.13.15; by platform
+ip'si 10.20.13.15 olan sunucu hangi cluster'da => vms; ip is =10.20.13.15; by cluster
+10.20.13.15 adresi kimin => vms?; ip is =10.20.13.15
+bu ip hangi makinede 10.20.13.15 => vms; ip is =10.20.13.15
+10.20.13.15 hangi vcenterda => vms?; ip is =10.20.13.15; type is vcenter
+web-05 hangi vcenterda => vms?; type is vcenter
+web-05 proxmoxta mı => vms?; type is proxmox
+web-05 vmware mi proxmox mu => vms; type is vcenter,proxmox
+web-05 hangi platformda ve hangi clusterda => vms?
+web-05 platform => vms
+web-05 cluster => vms
+esx-e02 hangi clusterda => clusters
+esx-e02 hangi platformda => platforms
+vmfs-sql-02 hangi platformda => platforms; ? sql-02
+vmfs-sql-02 hangi clusterda => clusters; ? sql-02
+DMZ hangi platformda => platforms
+PG-DB-120 hangi platformda => platforms; ? PG-DB-120
+vlan 120 hangi clusterda => clusters; vlan is =120
+vlan 120 hangi platformda => platforms; vlan is =120
+pure-east-01 nerede => vms?; ? pure-east-01
+ubuntu makineler hangi platformda => vms; os is ubuntu; by platform
+kapalı makineler hangi platformlarda => vms; status is stopped; by platform
+test makineleri hangi platformda => vms; by platform; ? test
+10.99.99.99 hangi clusterda => vms; ip is =10.99.99.99; by cluster
+yokboyle-01 hangi clusterda => clusters; ? yokboyle-01
+which cluster is 10.20.13.15 in => clusters; ip is =10.20.13.15
+what platform is web-05 on => vms
+where is 10.20.13.15 => vms?; ip is =10.20.13.15
+hangi platformda en çok makine var => platforms; sort vm_count desc
+hangi platform vmware => platforms; type is vcenter
+platformlar => platforms
+exchange adı geçen makineleri getir => vms; name is exchange
+kafka adı geçen makineleri getir => vms; name is kafka
+kafka ismi geçen sunucular => vms; name is kafka
+kafka kelimesi geçen makineler => vms; name is kafka
+isminde kafka olanlar => vms?; name is kafka
+kafka olan makineler => vms; ? kafka
+kafka yazan sunucular => vms; name is kafka
+adı kafka olanları listele => vms?; name is kafka
+kafka adında kaç makine var => vms; name is kafka
+kafka diye makine var mı => vms; ? kafka
+kafka isimli sunucu var mı => vms; name is kafka
+kafka ile ilgili makineler => vms; ? kafka
+kafkaları göster => vms?; ? kafkaları
+kafka makinelerinin ipleri => vms; ? kafka
+kafka sunucuları hangi platformda => vms; by platform; ? kafka
+kafka sunucuları hangi clusterda çalışıyor => vms; status is running; by cluster; ? kafka
+kafka ve elastic sunucularını getir => vms; ? kafka elastic
+elastic sunucularından kapalı olanlar => vms; status is stopped; ? elastic
+sql ve web geçen makineler => vms; name is sql,web
+adında kafka geçmeyen makineler => vms; name not kafka
+kafka nın sahibi kim => vms?; ? kafka
+active directory sunucuları => vms; ? domain
+domain controller hangileri => vms?; ? domain
+web sunucularının kaçı kapalı => vms; status is stopped; ? web
+10.20.13.15 ve 10.20.13.11 hangi makineler => vms; ip is =10.20.13.15,=10.20.13.11
+10.20.13 bloğu hangi clusterda => vms; ip is 10.20.13; by cluster
+hangi clusterda exchange var => clusters; ? exchange
+hangi hostta kafka var => hosts; ? kafka
+hangi platformda kafka çalışıyor => platforms; ? kafka
+exchange sunucusu nerede => vms; ? exchange
+veritabanı sunucuları => vms; ? veritabanı
+muhasebe makineleri => vms; ? muhasebe
+kafka-01 nin ipsi kaç => vms?; ? kafka-01
+db-pg-01 ram ne kadar disk ne kadar => vms?

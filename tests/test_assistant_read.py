@@ -57,6 +57,14 @@ for q in ("a" * 500, "test " * 100, "16 gb " * 80, "ve " * 160, "\"" * 500, "ad�
     s0 = time.time()
     read(q)
     assert time.time() - s0 < 3, (q[:20], time.time() - s0)
+# no word may vanish: a name in front of "server" is a condition or stays open
+WORDS = open("tests/assistant_words.txt", encoding="utf-8").read().split()
+for w in WORDS:
+    for q in (w + " sunucularını getir", w + " makineleri"):
+        r = read(q)
+        assert (w in r.unread or any(w in f["value"] for f in r.filters)) and not r.fixed, (q, r.plan(), r.unread, r.fixed)
+    for q in (w + " adı geçen makineleri getir", "adında " + w + " geçen sunucular"):
+        assert [f["value"] for f in read(q).filters if f["field"] == "name"] == [w], (q, read(q).plan())
 print(f"[1] {len(rows)} questions ok, odd input {time.time() - t:.1f} s")
 
 # ---------- with an inventory ----------
@@ -64,7 +72,7 @@ db, now = SessionLocal(), datetime.utcnow()
 v = Platform(name="vc-1", type="vcenter", host="h", username="u", enabled=True)
 db.add(v)
 db.commit()
-h1, h2 = Host(platform_id=v.id, name="esx01", cluster="Merkez", status="online", hw_model="HPE ProLiant DL360"), Host(platform_id=v.id, name="esx02", cluster="Yedek", status="online", hw_model="Dell R750")
+h1, h2 = Host(platform_id=v.id, name="esx01", cluster="Merkez", status="online", mgmt_ip="10.1.1.1", hw_model="HPE ProLiant DL360"), Host(platform_id=v.id, name="esx02", cluster="Yedek", status="online", hw_model="Dell R750")
 db.add_all([h1, h2])
 db.commit()
 
@@ -137,6 +145,24 @@ hist = [{"q": "web makineleri", "typed": True, "plan": P("vms", ("name", "is", "
 assert ask("bunlardan kapalı olanlar", hist)["text"].startswith("web-02") and ask("peki windows olanlar", hist)["text"].startswith("web-02") and ask("kapalı makineler", hist)["total"] == 2
 print("[3] lookups ok")
 
+# subject and asked place
+for who, name in (("10.0.0.50", "ip-50"), ("ip-50", "ip-50"), ("kafka", "kafka-a")):
+    for ask_, want in (("hangi cluster da", "Cluster: Merkez"), ("hangi clusterda", "Cluster: Merkez"), ("hangi platformda", "Platform: vc-1"), ("platformu ne", "Platform: vc-1"), ("hangi hostta", "Host: esx01"), ("nerede", "Cluster: Merkez")):
+        t = ask(who + " " + ask_)["text"]
+        assert t.startswith(name) and want in t, (who, ask_, t)
+assert ask("10.1.1.1 hangi clusterda")["text"].startswith("esx01") and "Cluster: Merkez" in ask("esx01 hangi clusterda")["text"]         # a host's address
+assert ask("10.9.9.9 hangi platformda")["text"].startswith("Envanterde 10.9.9.9 adresi yok")
+a = ask("web hangi clusterda")
+assert "Merkez (1)" in a["text"] and "Yedek (1)" in a["text"] and got(a) == ["web-01", "web-02"], a["text"]
+assert ask("web-01 proxmoxta mı")["text"].startswith("Hayır.") and ask("web-01 ubuntu mu")["text"].startswith("Evet.") and ask("web-01 Yedek clusterında mı")["text"].startswith("Hayır.")
+assert ask("10.0.0.5 ve 10.0.0.50 hangi makineler")["total"] == 3
+# a name is no typo; what starts alike is offered
+a = ask("exchange adı geçen makineleri getir")
+assert a["target"] == "vms" and a["total"] == 0 and a["text"] == "Adında “exchange” geçen makine yok."
+a = ask("kafein adı geçen makineler")
+assert a["next"][0]["label"] == "Adında “kaf” geçenler (1)", a["next"]
+print("[4] subjects ok")
+
 # the model may fill a gap, not overrule the question or add to it
 model["answer"] = P("hosts", ("status", "is", "running"), ("env", "is", "production"), ("name", "filled", ""), sort="ram")
 a = ask("kapalı zorglub makineler", need_model=True)
@@ -154,5 +180,5 @@ model["answer"] = None                                                          
 a = ask("kapalı zorglub makineler", need_model=True)
 assert a["total"] == 2 and "Model yanıt vermedi" in a["notes"][0] and ask("kapalı makineler")["total"] == 2
 assert ask("zorglub", need_model=True, state="error") == "no answer"
-print("[4] model limits ok")
+print("[5] model limits ok")
 print("ASSISTANT READ SUITE OK")

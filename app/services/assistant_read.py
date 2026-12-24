@@ -46,7 +46,7 @@ METRIC = {
     "open_cves": r"cve\w*|zafiyet\w*|guvenlik aci\w*|acig[a-z]*|aciklari?\b|vulnerabilit\w+", "score": r"cvss|skor\w*|puan\w*|score",
     "vm_count": r"(?:sanal )?(?:makine|makina|sunucu|vm)(?:'?[a-z]{0,8})?\b|machines?|vms|servers?",
 }
-USE = r"kullan\w*|tuket\w*|yiyen|yiyo\w*|harc[ai]\w*|somur\w*|using|usage|uses?|utili\w+|consum\w+|doluluk\w*|dolu(?:lar|su)?\b|full|yuk(?:u|unde|lu)?\b|yogun\w*|load\w*"
+USE = r"kullan\w*|tuket\w*|yiyen|yiyo\w*|harc[ai]\w*|somur\w*|using|usage|uses?|utili\w+|consum\w+|doluluk\w*|dolu(?:lar|su)?\b|full|yuk(?:u|unde|lu)?\b|yogun\w*|loads?\b"
 OSES = (r"windows server|windows|win(?=\s*(?:20|1[01]))|ubuntu|debian|cent ?os|red ?hat(?: enterprise)?(?: linux)?|rhel|rocky(?: linux)?|oracle linux|oel|suse|sles|alma(?: ?linux)?|fedora|kali|photon|freebsd|pardus|linux")
 OSNAME = {"win": "windows", "rhel": "red hat", "oel": "oracle linux", "sles": "suse", "cent os": "centos", "redhat": "red hat", "almalinux": "alma", "alma linux": "alma", "rocky linux": "rocky"}
 STEM_VM = r"(?:sanal )?(?:makine|makina|sunucu)|vm(?=\b|'|s|l)|virtual (?:machine|server)|machine|server|bilgisayar"
@@ -61,14 +61,27 @@ POS = r"(?:belli |kurulu |tanimli |atanmis |girilmis |yazili )?(?:olan\w*|var\b)
 ENV = {"test": "test", "prod": "production", "production": "production", "canli": "production", "uretim": "production", "dev": "development", "development": "development", "gelistirme": "development",
        "staging": "staging", "uat": "uat", "preprod": "preprod", "lab": "lab"}
 LISTWORD = r"(?:\s*(?:,|veya|ya da|yada|ve|or|and|ile)\s*)"
+# Words that carry no condition. Whole forms, no open ends: "ver\\w*" would swallow "veritabani", and a
+# swallowed word means a wrong answer without a warning (tests/test_assistant_read.py tries hundreds).
+_CASE = r"(?:y?[iuae]|n?[iu]n|[dt][ae]n?|[dt][ae]ki|s[iu]|s[iu]n[iae]?|l[ae]r|l[ae]r[iuae]|l[ae]r[iu]n[iae]?|l[ae]r[dt][ae]n?|m[iu]z|[iu]m[iu]z)?"
 STOP = re.compile(r"^(?:%s)$" % "|".join((
-    r"[dt][ae]ki\w*", r"[dt][ae]n?", r"n?[iu]n", r"l[ae]r\w{0,4}", r"y?l[ae]", r"olmak", r"uzere", r"su anda?", r"sadece", r"toplu", r"olup", r"tut\w*", r"hic\w*", r"edil\w*", r"excel\w*", r"[tg]b", r"baglan\w*", r"yuzde\w*", r"yardim\w*", r"help", r"tesekkur\w*", r"sag ?ol\w*", r"thanks?", r"tamam\w*", r"gun aydin", r"gunaydin", r"hello", r"hi", r"hala", r"yine", r"tek", r"tekil", r"ama", r"ancak", r"fakat", r"but", r"hem", r"kalan\w*", r"kal(?:di|mis)\w*", r"alin(?:an|mis)\w*", r"taken", r"ayrica", r"birde", r"\d{0}",
-    r"getir\w*", r"goster\w*", r"listel?\w*", r"sirala\w*", r"grupla\w*", r"dagit\w*", r"bana", r"bize", r"ver(?:ir|sene|in|ebilir)?\w*", r"bul\w*", r"ara(?:mak|r|t|yip)?", r"cikar\w*", r"say\w{0,4}", r"sayisi\w*", r"kac\w*", r"tane\w*", r"aded?\w*",
-    r"ne", r"neler\w*", r"nedir", r"neye", r"nere\w*", r"hangi\w*", r"kim\w*", r"ola[nr]\w*", r"olarak", r"oldu\w*", r"olmus\w*", r"olsun", r"var\w*", r"m[iu]\w*", r"tum\w*", r"heps\w*", r"butun\w*", r"her\w*", r"toplam\w*", r"icin\w*", r"ile", r"ve", r"veya", r"ya", r"yada", r"bir\w{0,4}", r"bu\w{0,6}", r"su\w{0,4}", r"o", r"onlar\w*",
-    r"d[ae]", r"ki", r"lutfen", r"iste\w*", r"bak\w*", r"soyle\w*", r"sadece", r"yalniz\w*", r"simdi\w*", r"an[di]\w*", r"mevcut\w*", r"durum\w*", r"bilgi\w*", r"deta[yl]\w*", r"envanter\w*", r"sistem\w*", r"biz\w*", r"ben\w*", r"el\w*mizde\w*", r"merhaba", r"selam", r"hey", r"peki", r"acaba", r"kadar\w*", r"nasil", r"ad(?:i|lari\w*|ini)?", r"ism?i\w*",
-    r"daha", r"gore", r"ait", r"uzerinde\w*", r"icinde\w*", r"icindeki\w*", r"altinda\w*", r"bulunan\w*", r"duran\w*", r"yer", r"alan\w*", r"yap\w*", r"et\w{0,3}", r"kullan\w*", r"calistir\w*", r"barindir\w*", r"sahip", r"tablo\w*", r"rapor\w*", r"ozellik\w*", r"diye", r"gibi", r"sonra", r"beri", r"since", r"y?[iu]", r"y?[ae]", r"gun\w{0,3}", r"yol\w*", r"once",
-    r"show", r"list", r"get", r"find", r"give", r"me", r"us", r"all", r"the", r"an?", r"of", r"in", r"on", r"at", r"to", r"with", r"that", r"which", r"are", r"is", r"was", r"were", r"how", r"many", r"much", r"what", r"what's", r"whats", r"who", r"whose", r"where", r"please", r"and", r"or", r"have", r"has", r"having", r"do", r"does", r"did", r"there", r"any", r"currently", r"now", r"right", r"our", r"my", r"we", r"i",
-    r"can", r"you", r"from", r"for", r"by", r"their", r"its", r"it", r"total", r"count", r"number", r"tell", r"about", r"running on", r"every", r"each", r"be", r"been", r"located", r"hosted", r"want", r"need", r"see", r"sort\w*", r"order\w*", r"group\w*", r"status", r"info\w*", r"details?", r"most", r"more", r"than", r"percent\w*")))
+    # question and request verbs
+    r"getir(?:ir|in|iniz|sene|irmisin|ebilir|mek|dim)?", r"goster(?:ir|in|iniz|sene|irmisin|ebilir|mek|ge)?", r"liste(?:le|leyin|ler|sini|si|leyebilir|leme|lemek|yi|)?", r"listel(?:er|iyor)", r"sirala(?:r|yin|mak|ma)?", r"grupla(?:r|yin|mak|yarak|ma)?",
+    r"dagit(?:ir|in|mak)?", r"ver(?:ir|in|iniz|sene|irmisin|ebilir|mek|irsen|din|ilen|elim)?", r"bul(?:un|ur|sana|mak|ursan|abilir|unan|unanlar)?", r"ara(?:t|yip|mak|r|yin)?", r"cikar(?:in|ir|t|mak|sana)?", r"say(?:i|isi|isini|ilari|imiz|iniz|sana|ar)?", r"soyle(?:r|yin|sene|yebilir)?",
+    r"bak(?:ar|in|ip|sana|mak|alim|abilir)?", r"iste(?:rim|r|dim|sem|yorum)", r"istiyor(?:um|uz)", r"istedi(?:gim|gimiz)", r"yap(?:ar|an|anlar|ilan|mak|iyor|sana)?", r"et(?:mek|er|en|enler|sene|iyor)?", r"ed(?:er|en|ilen|ilmis|iyor|ebilir)", r"soru(?:yorum|m)?", r"ilgili", r"yazan(?:lar)?", r"merak", r"anlat", r"ac(?:iklar)?",
+    r"kullan(?:an|anlar|iyor|iyorlar|ilan|mak|ir)", r"calistir(?:an|anlar|iyor)", r"barindir(?:an|anlar|iyor)", r"tut(?:an|anlar|uyor|ulan)", r"kal(?:an|anlar|di|mis|iyor)", r"alin(?:an|anlar|mis|di)", r"dur(?:an|anlar|uyor)", r"bagla(?:n|ndi|nan|nanlar|nmis)", r"baglan(?:di|an|anlar|mis)?",
+    # question words
+    r"ne(?:ler|leri|dir|lerdir|yi|ye|yin|den)?", r"nere(?:de|den|ye|si|sinde|deki|lerde)?", r"hangi(?:si|leri|sinde|lerinde|sinin|lerinin|ler)?", r"kim(?:in|ler|lerin|e|de|den|i|dir)?", r"nasil", r"kac(?:i|inci|tir|ar|ini|inin|tane|lik)?", r"m[iu](?:dir|dur|yiz|sin|sun|y[iu]z|ydi|ydu)?", r"acaba", r"yuzde(?:si|sini|kac)?",
+    # being, having, quantity
+    r"ola(?:n|nlar|nlari|nlarin|rak|nlarda|ndan|ni|nin|nlarini|bilir|cak)", r"olur(?:mu)?", r"ol(?:du|dugu|dugunu|mus|sun|mak|up|sa)", r"var(?:mi|dir|sa|mis|olan)?", r"tum(?:u|unu|unun|unde)?", r"hep(?:si|sini|sinin)?", r"butun(?:u|unu)?", r"her", r"herhangi", r"toplam(?:i|da|inda|lari)?", r"toplu", r"tane(?:si|sini|sinin|dir)?", r"aded?(?:i|ini|t)?", r"tek", r"tekil", r"hic(?:bir|biri)?",
+    r"daha", r"sadece", r"yalniz(?:ca)?", r"mevcut", r"simdi(?:ki|lik)?", r"su", r"o", r"bu(?:nu|nun|ndan|nda|rada|radaki|ra)?", r"sunu?", r"onlar", r"an(?:da|daki|lik)?", r"hala", r"yine", r"ayrica", r"ama", r"ancak", r"fakat", r"hem", r"gore", r"ait", r"icin(?:de|deki|dekiler)?", r"uzerinde(?:ki|kiler)?", r"altinda(?:ki|kiler)?", r"ile", r"ve", r"veya", r"ya", r"yada", r"bir(?:i|er|ini|az|den)?", r"diye", r"gibi", r"sonra", r"once", r"beri",
+    r"d[ae]", r"ki", r"kadar(?:dir|lik)?", r"olmak", r"uzere", r"sahip", r"lutfen", r"rica", r"bana", r"bize", r"ben(?:im|i|de)?", r"biz(?:im|de|e|deki)?", r"eli(?:mizde|mde|nizde|mizdeki)", r"sistem(?:de|deki|ler|leri|imizde|lerde|lerin|imizdeki)?", r"envanter(?:de|i|deki|imizde|den)?", r"durum(?:u|da|daki|lari|larini|unu|unda|undaki)?", r"bilgi(?:si|leri|sini|lerini|ler)?", r"deta[yl](?:i|lari|li|larini|ini)?", r"ozellik(?:leri|ler|lerini)?",
+    r"tablo(?:su|sunu|olarak)?", r"rapor(?:u|unu|la)?", r"excel(?:i|e|de|olarak)?", r"ad(?:i|lari|larini|ini)?", r"is(?:im|mi|imleri|mini|imler|imlerini)", r"yer(?:i|de|leri|ler)?", r"alan(?:i|lar|lari|da)?", r"yol(?:u|la)?", r"gun(?:u|luk|dur|un)?", r"[tg]b", r"[dt][ae]ki(?:ler|lerin)?", r"[dt][ae]n?", r"n?[iu]n", r"l[ae]r(?:i|in|de|ini)?", r"y?l[ae]", r"y?[iu]", r"l[iu]", r"y?[ae]",
+    r"merhaba", r"selam(?:lar)?", r"hey", r"peki", r"yardim(?:ci|et)?", r"tesekkur(?:ler)?", r"sag ?ol(?:un)?", r"tamam", r"gunaydin",
+    # English
+    r"show", r"list", r"get", r"find", r"give", r"me", r"us", r"all", r"the", r"an?", r"of", r"in", r"on", r"at", r"to", r"with", r"that", r"which", r"are", r"is", r"was", r"were", r"how", r"many", r"much", r"what(?:'?s)?", r"who", r"whose", r"where", r"please", r"and", r"or", r"have", r"has", r"having", r"do", r"does", r"did", r"there", r"any", r"currently", r"now", r"right", r"our", r"my", r"we", r"i", r"but",
+    r"can", r"you", r"from", r"for", r"by", r"their", r"its?", r"total", r"count", r"number", r"tell", r"about", r"every", r"each", r"be", r"been", r"located", r"hosted", r"want", r"need", r"see", r"sort(?:ed)?", r"order(?:ed)?", r"group(?:ed)?", r"status", r"info(?:rmation)?", r"details?", r"most", r"more", r"than", r"percent(?:age)?", r"since", r"taken", r"help", r"thanks?", r"hello", r"hi", r"only", r"also")))
+ENDING = r"(?:'?(?:s|" + _CASE[3:-2] + r"|lik|luk|[iu]m[iu]z[iu]?n?|l[ae]r[iu]m[iu]z|[iu]m))?"
 # words a typo is corrected to
 VOCAB = ("makine makineler makineleri makinelerin sunucu sunucular sunuculari sunucularin listele getir goster cluster clusterlar clusterlari host hostlar hostlari datastore datastorelar snapshot snapshotlar snapshotlari yedek yedekler yedegi "
          "yedekleri yedeklenmeyen windows ubuntu debian centos linux proxmox vmware vcenter calisan kapali kapatilan olmayan sahibi sahip etiket etiketi isletim sistemi kullanim kullanimi kullanan bellek islemci cekirdek zafiyet zafiyetler "
@@ -144,6 +157,9 @@ class _Reader:
     # ---- rules ----
     def name_patterns(self):
         """A name described by the user: contains / starts with / ends with."""
+        if self.take(r"\b(?:active directory|aktif dizin|domain controller\w*|etki alani (?:denetleyici\w*|sunucu\w*))"):
+            self.r.unread.append("domain")
+            self.r.explicit = True
         m = self.find(r"\b(?P<g>not|aciklama|etiket|klasor|sahi[bp]|tag|note)\w*(?:nda|nde|da|de|in|s)\s+(?P<w>" + W + r")\s+(?:kelimesi\s+)?(?:gecen|yazan|olan|bulunan|iceren|yazili)\w*") or self.find(r"\b(?P<g>note|tag)s?\s+(?:contain\w*|includ\w*|with)\s+(?P<w>" + W + r")")
         if m and not re.fullmatch(NEG, m.group("w")):
             self.r.add({"not": "notes", "note": "notes", "aciklama": "notes", "klasor": "folder", "etiket": "tag", "tag": "tag"}.get(m.group("g"), "owner"), "is", self.raw(m, "w"))
@@ -152,12 +168,12 @@ class _Reader:
         L = "(?P<w>" + QW + "(?:" + LISTWORD + QW + "){0,4}?)"
         apo = r"(?:'?(?:y?l[ae]|n?[iu]n?))?"
         nm = r"(?:(?:makine|sunucu|vm|host|datastore|cluster)\w*\s+)?(?:ad(?:lar)?(?:in(?:in|da|daki)?|i(?:nin)?)?|ism?i?m?(?:ler)?(?:i(?:n(?:in|de|deki)?)?|inde)?|name|hostname)(?:\s+(?:icinde|icerisinde))?(?:\s+(?:rakam|sayi|harf|kelime)\w*)?"
-        end = r"\s*(?:kelimesi|ifadesi|ibaresi|yazisi|harfi|harfleri)?\s*"
+        end = r"\s*(?:adi|ismi|adinda|isminde|kelimesi|ifadesi|ibaresi|yazisi|harfi|harfleri)?\s*"
         rules = [
             ("s", r"\b(?:" + nm + r"\s+)?" + L + apo + end + r"(?:ile|la|le)?\s*basla\w*"), ("e", r"\b(?:" + nm + r"\s+)?" + L + apo + end + r"(?:ile|la|le)?\s*(?:biten\w*|bitiyor\w*|sonlanan\w*)(?!\s*(?:destek|isletim))"),
             ("s", r"\b(?:(?:whose )?names?\s+)?(?:starts?|starting|begins?|beginning)\s+with\s+" + L), ("e", r"\b(?:(?:whose )?names?\s+)?(?:ends?|ending)\s+with\s+" + L),
             ("c", r"\b" + nm + r"\s+" + L + r"(?:'?[ae]|'?y[ae])?\s+benzer\w*(?:\s+(?:isim|ad)\w*)?(?:\s+(?:gecen|olan)\w*)?"), ("c", r"\b" + L + r"(?:'?[ae]|'?y[ae])?\s+benze(?:r|yen)\w*(?:\s+(?:isim|ad)\w*)?(?:\s+(?:gecen|olan)\w*)?"),
-            ("c", r"\b" + nm + r"\s+" + L + end + r"(?:gecen|gecer|gecenler|olan|olanlar|iceren|bulunan|barindiran|yazan|var)\w*"), ("c", r"\b" + L + end + r"(?:gecen|iceren)\w*(?:\s+(?:isim|ad)\w*)?"),
+            ("c", r"\b" + nm + r"\s+" + L + end + r"(?:gecen|gecer|gecenler|olan|olanlar|iceren|bulunan|barindiran|yazan|var)\w*"), ("c", r"\b" + L + end + r"(?:gecen|iceren|yazan)\w*(?:\s+(?:isim|ad)\w*)?"),
             ("c", r"\b" + L + r"\s+(?:ad|isim|ism)(?:li|ina|inda|indaki|iyla|inde|indeki|iyle|daki)\w*(?:\s+(?:olan|gecen|sahip)\w*)?"),
             ("c", r"\b(?:named|called)\s+(?:like\s+)?" + L), ("c", r"\b(?:whose\s+)?names?\s+(?:contains?|containing|includes?|including|has|have|with|like|is)\s+" + L), ("c", r"\b(?:containing|contains?)\s+" + L), ("c", r"\bwith\s+" + L + r"\s+in\s+(?:the\s+|their\s+)?names?"),
             ("c", r"\b(?:makine|sunucu|vm)\s+ad(?:i|lari)\s*[:=]\s*" + L)]
@@ -234,15 +250,22 @@ class _Reader:
         if cv:
             self.r.add("cve", "is", ",".join(c.upper() for c in cv))
             self.s = re.sub(r"cve-\d{4}-\d{3,7}" + SFX, lambda m: "\x01" * len(m.group()), self.s)
-        m = self.find(r"(?:\bip[\w']*(?:\s+adres\w*)?\s+)?(?<![\w.])(?P<v>\d{1,3}\.\d{1,3}(?:\.\d{1,3}){0,2}\.?)(?P<p>/\d{1,2})?(?![\w.]*\d)(?:\s*(?:ile basla\w*|blog\w*|networ\w*|subnet\w*|agi\w*|ip\w*(?:\s*adres\w*)?(?:li)?|olan|ile))*")
+        m = self.find(r"(?:\bip[\w']*(?:\s+adres\w*)?\s+)?(?<![\w.])(?P<v>\d{1,3}\.\d{1,3}(?:\.\d{1,3}){0,2}\.?)(?P<p>/\d{1,2})?(?![\w.]*\d)(?:\s*(?:ile basla\w*|blog\w*|networ\w*|subnet\w*|agi\w*|ip[\w']*(?:\s*adres\w*)?|adres(?:i|li|ine|inin)?\b|olan|ile))*")
         if m and (m.group("v").count(".") >= 2 or re.search(r"\bip|/\d|blog|subnet", m.group())):
             v = m.group("v")
             if m.group("p"):
                 keep = max(1, int(m.group("p")[1:]) // 8)
                 if keep < 4:
                     v = ".".join(v.rstrip(".").split(".")[:keep]) + "."
-            self.r.add("ip", "is", "=" + v if v.count(".") == 3 and not v.endswith(".") else v)
+            vals = ["=" + v if v.count(".") == 3 and not v.endswith(".") else v]
             self.eat(m)
+            while True:                                 # several addresses in one question
+                m = self.find(r"(?:\s*(?:,|\bve\b|\bveya\b|\band\b|\bor\b)\s*)?(?<![\w.])(?P<v>\d{1,3}(?:\.\d{1,3}){3})(?![\w.]*\d)")
+                if not m or len(vals) > 20:
+                    break
+                vals.append("=" + m.group("v"))
+                self.eat(m)
+            self.r.add("ip", "is", ",".join(dict.fromkeys(vals)))
         m = self.find(r"(?:\bmac\w*(?:\s+adres\w*)?\s+)?\b(?P<v>[0-9a-f]{2}(?::[0-9a-f]{2}){2,5})\b(?:\s+olan)?")
         if m:
             self.r.add("mac", "is", m.group("v"))
@@ -270,7 +293,7 @@ class _Reader:
                 ("ipdup", r"\b(?:ayni|cakisan|ortak|duplicate|same)\s+ip\w*(?:'?\w+)?(?:\s+(?:adres\w*))?(?:\s+(?:kullanan|sahip|olan)\w*)?|\bip (?:cakisma|conflict)\w*"),
                 ("idle", r"\bzombi\w*|\bzombie\w*|\batil\b|bos(?:ta|una|a) (?:duran|calisan|gorunen|yere)\w*|\bidle\b|\bunused\b|gereksiz\w*|(?:kaynak )?israf\w*(?:\s+(?:eden|yapan)\w*)?|kullanilmayan\w*|kullanilmiyor|is yapmayan\w*|bos bos\w*"),
                 ("capacity", r"ne zaman (?:dol\w*|bit\w*|tuken\w*)|kac gun(?:e| sonra)? (?:dol|yet|kal)\w*|(?:kapasite|buyume|doluluk)\w* (?:tahmin|trend|egilim|ongoru)\w*|(?<!disk )(?<!ram )(?<!lama )kapasite(?:miz)?\w*(?= (?:nasil|yeter|durum)|\s*$)|capacity(?: forecast| trend)?|forecast|run(?:s|ning)? out|yeter(?:li)? mi"),
-                ("summary", r"genel (?:durum|bakis|ozet)\w*|\bozet\w*|neye dikkat\w*(?: etme\w*)?|dikkat edilmesi\w* gereken\w*|ne(?:ler)? sorun(?:lu)?\b|sorun\w* var mi|overview|summary|what needs attention|neler oluyor|her sey yolunda mi"),
+                ("summary", r"genel (?:durum|bakis|ozet)\w*|\bozet(?!le)\w*|neye dikkat\w*(?: etme\w*)?|dikkat edilmesi\w* gereken\w*|ne(?:ler)? sorun(?:lu)?\b|sorun\w* var mi|overview|summary|what needs attention|neler oluyor|her sey yolunda mi"),
                 ("audit", r"(?:kim(?:ler)? )?(?:giris yap\w*|login ol\w*|oturum ac\w*)|basarisiz (?:giris|oturum|login)\w*|audit(?: log\w*)?|failed (?:log|sign)[- ]?ins?|who (?:signed|logged) in|uygulama kayit\w*")):
             m = self.find(rx)
             if m:
@@ -398,7 +421,7 @@ class _Reader:
             r.add("user", "is", re.sub(r"(?:'|’).*$|(?<=\w{3})n?[ıiuü]n$", "", w))
             self.eat(m, "w")
         who = self.find(r"\bkim(?:ler)?\b(?!e ait|in)|\bwho\b|\bkim tarafindan")
-        verbs = (("deleted", r"sil(?:in|di|en|mis|ig|me)\w*|kaldiril\w*|yok ol\w*|delet\w+|remov\w+"), ("migrated", r"tasi(?:n|di|yan|mis|dig|ma)\w*|vmotion\w*|migrat\w*|migrasyon\w*|\bmoved\b|goc\w*"),
+        verbs = (("deleted", r"sil(?:in|di|en|mis|ig|me)\w*|kaldiril\w*|yok ol\w*|delet\w+|remov\w+"), ("migrated", r"tasi(?:n(?!maz)|di|yan|mis|dig|ma)\w*|vmotion\w*|migrat\w*|migrasyon\w*|\bmoved\b|goc(?:en|tu|mus|ettir\w*)"),
                  ("resources", r"(?:kaynag|kaynak|ram|cpu|disk|bellek)[\w']*\s+(?:degis\w*|artir\w*|arttir\w*|artan\w*|azal\w*|buyut\w*|dusur\w*|yuksel\w*|guncellen\w*)|resiz\w+|resource changes?"), ("ip", r"ip[\w']*(?:\s+adres\w*)?\s+degis\w*|ip changes?"), ("console", r"konsol\w*(?:\s+(?:ac|baglan|eris)\w*)?|console\w*"),
                  ("created", r"olusturul\w*|olustur\w*|olusan\w*|yarat\w*|kurulan\w*|kuruldu|kurdu|eklenen\w*|eklendi|creat\w+|added|newly|yeni (?:acilan|gelen)\w*"), ("stopped", r"kapat(?!ilma)\w*|kapanan\w*|kapandi|durdur\w*|duran\w*|durmus|shut ?down\w*|powered off|stopped"),
                  ("started", r"baslat(?!ilma)\w*|baslayan|acil(?:an|di|mis)\w*|\bact(?:i|ig)\w*|acan\w*|yeniden basla(?!tilma)\w*|(?:reboot|restart)\w*(?! (?:edil|ol)me)|powered on|started"), ("", r"degis(?:en|ti|mis|iklik|im|tir)\w*|changes?\b|changed|history|gecmis\w*|islemler\w*|hareket\w*|olaylar\w*|ne yap\w*|modified"))
@@ -1014,13 +1037,18 @@ class _Reader:
 
     def leftovers(self, target):
         r = self.r
+        # "dns sunucuları", "backup sunucuları": a word right before "server" says which ones, even if it is also a term here
+        m = self.find(r"\b(?P<w>dns|dhcp|backup|yedek|yedekleme|storage|depolama|network|ag|kernel|model|raporlama|rapor|report|log|user|kullanici|uygulama|sistem|disk|not(?:lar)?|konum|birim|ekip|teams?|yedekli|online|listener|tag|license|lisans|sync|senkron|kapasite|platform|node|agent)\s+(?=(?:" + STEM_VM + r"))")
+        if m and target == "vms" and not re.search(r"\b(?:ayni|hangi|her)\s*$", self.s[:m.start()]):
+            r.unread.append(self.raw(m, "w"))
+            self.eat(m, "w")
         # words that ask for a property ("ip'si", "nerede", "sahibi kim") are shown as columns / profile lines
         props = r"\b(?:" + "|".join(NOUN[k] for k in ("ip", "mac", "dns", "owner", "tag", "env", "os", "kernel", "notes", "folder", "pool", "agent", "serial", "brand", "model", "location", "support", "cluster", "host", "datastore", "vlan", "network", "platform", "severity", "user")) + "|" \
-            + "|".join(METRIC.values()) + r"|nerede\w*|ne zaman|destek\w*|adres\w*|numara\w*|surum\w*|versiyon\w*|version\w*|kapasite\w*|uptime|kac gun\w*|yas\w{0,3}|dolu\w*|bos\w*|tarih\w*|when|liste\w*|sure\w*|dustu\w*|duserse|dusse|coker\w*|kapanirsa|gider\w*|kaybed\w*|fails?|goes down|olur|etkilen\w*|" \
-            + USE + r"|gecmis\w*|son\b|marka\w*|donanim\w*|hardware|switch\w*|dagitil\w*|atanmis\w*|verilmis\w*|tahsis\w*|allocated|assigned|yedekleme|disk\w*|karsilastir\w*|compare|fark\w*|iyi|yuk(?:u|leri|un)?\b|oran\w*|boyut\w*|senkron\w*|sync\w*|baglanti\w*|sakin\w*)" + SFX
+            + "|".join(METRIC.values()) + r"|nerede\w*|ne zaman|destek\w*|adres\w*|numara\w*|surum\w*|versiyon\w*|version\w*|kapasite(?!p)|uptime|kac gun\w*|yas(?:i|lari)?|dolu(?:su|luk\w*)?|bos(?:u|luk\w*|ta)?|tarih(?:i|leri)?|when|sure\w*|dustu\w*|duserse|dusse|coker\w*|kapanirsa|gider\w*|kaybed\w*|fails?|goes down|olur|etkilen\w*|" \
+            + USE + r"|gecmis(?:i|leri)?|son\b|marka(?:si|lari)?|donanim\w*|hardware|switch\w*|dagitil\w*|atanmis\w*|verilmis\w*|tahsis\w*|allocated|assigned|yedekleme|disk\w*|karsilastir\w*|compare|fark\w*|iyi|yuk(?:u|leri|un)?\b|oran\w*|boyut\w*|senkron\w*|sync\w*|baglanti\w*)" + ENDING
         s = self.s
         for _t, rx in HEADS:
-            s = re.sub(r"\b(?:" + rx + r")" + SFX + r"(?=\W|$)", lambda m: "\x01" * len(m.group()), s)
+            s = re.sub(r"\b(?:" + rx + r")" + ENDING + r"(?=\W|$)", lambda m: "\x01" * len(m.group()), s)
         s = re.sub(props + r"(?=\W|$)", lambda m: "\x01" * len(m.group()), s)
         for m in re.finditer(r"[\w\x02][\w\x02.\-/]*(?:'[a-z]+)?", s.replace("\x01", " ")):
             w = m.group().rstrip(".-/")
@@ -1031,8 +1059,9 @@ class _Reader:
             r.unread.append(raw)
 
 
-def read(question: str, ents=()) -> Read:
-    """Understand the question; a misspelt common word is corrected once."""
+def read(question: str, ents=(), exists=None) -> Read:
+    """Understand the question; a misspelt common word is corrected once.
+    `exists`: is this word used in the inventory? Then it is no typo ("exchange" is not "changed")."""
     r = _Reader(question, list(ents)).go()
     if r.unread:
         q, fixed = question, []
@@ -1040,8 +1069,8 @@ def read(question: str, ents=()) -> Read:
             fw = fold(w).split("'")[0]
             if len(fw) < 5 or re.search(r"[\d\-_.]", fw):
                 continue
-            near = difflib.get_close_matches(fw, VOCAB, n=1, cutoff=0.8)
-            if near and near[0] != fw:
+            near = [v for v in difflib.get_close_matches(fw, VOCAB, n=3, cutoff=0.8) if v[0] == fw[0] and v[-1] == fw[-1] or len(fw) > 8 and v[:2] == fw[:2]]
+            if near and near[0] != fw and not known_word(fw) and not (exists and exists(w)):
                 q = q.replace(w, near[0], 1)
                 fixed.append((w, near[0]))
         if fixed:

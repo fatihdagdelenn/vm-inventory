@@ -103,13 +103,28 @@ def _answer(db, u, question, lang, role, model=None):
     L = _lang(lang)
     plan, _left = und.finish(u, question, L, model)
     out = answer.run(db, plan, lang, question, role, u.ents)
+    if u.test and out["total"] == 1:
+        rec = answer.select(db, plan, L, role)[0][0]
+        yes = all(answer.fits(plan["target"], rec, f) for f in u.test)
+        seen = [answer.COLS[k][0 if lang != "en" else 1] + ": " + answer.fmt(rec.get(k), answer.COLS[k][2], L) for k in dict.fromkeys("platform" if f["field"] == "type" else f["field"] for f in u.test) if k in answer.COLS]
+        out["text"] = L("Evet. " if yes else "Hayır. ", "Yes. " if yes else "No. ") + rec["name"] + " · " + ", ".join(seen)
+    nf = plan["filters"][0] if len(plan["filters"]) == 1 else {}
+    if not out["total"] and plan["target"] == "vms" and nf.get("field") == "name" and nf["op"] == "is":
+        v = nf["value"].strip("=*")
+        out["text"] = L(f"Adında “{v}” geçen makine yok.", f"No machine has “{v}” in its name.")
+        out["next"] = [{"label": L(f"Adında “{p}” geçenler ({k})", f"Names with “{p}” ({k})"), "plan": ap.clean({"target": "vms", "filters": [{"field": "name", "op": "is", "value": p}]})} for p, k in und.close_names(u.fd, v)]
+    gone = [f for f in und._identity(plan) if f["field"] in ("ip", "mac")]
+    if gone and not out["total"] and len(plan["filters"]) == 1:
+        v = gone[0]["value"].lstrip("=")
+        out["text"], out["next"] = L(f"Envanterde {v} adresi yok; makinelere, host'lara ve fiziksel cihazlara bakıldı.", f"No {v} in the inventory; looked at machines, hosts and physical devices."), []
     if plan["target"] == "none" and u.sure:                 # "merhaba", "yardım"
         out["text"] = L("Envanterle ilgili ne isterseniz sorabilirsiniz.", "Ask anything about the inventory.")
     if u.lost:
         words = ", ".join(f"“{w}”" for w in u.lost)
         n = out["total"]
         return {**out, "total": 0, "table": None, "facts": [], "url": "", "text": L(f"Envanterde {words} ile eşleşen bir şey bulamadım.", f"Nothing in the inventory matches {words}."),
-                "next": [{"label": L(f"Hepsini göster ({n})", f"Show all ({n})"), "plan": out["plan"]}] if n else []}
+                "next": [{"label": L(f"Adında “{p}” geçenler ({k})", f"Names with “{p}” ({k})"), "plan": ap.clean({"target": "vms", "filters": [{"field": "name", "op": "is", "value": p}]})}
+                         for w in u.lost[:2] for p, k in und.close_names(u.fd, w)] + ([{"label": L(f"Hepsini göster ({n})", f"Show all ({n})"), "plan": out["plan"]}] if n else [])}
     out["notes"] = u.notes + [n for n in out["notes"] if n not in u.notes]
     if out["target"] == "vms" and out["total"]:
         out["next"] = (und.alternatives(u, out["plan"], L) + (out.get("next") or []))[:5]

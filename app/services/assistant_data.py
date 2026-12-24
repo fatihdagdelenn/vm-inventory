@@ -169,12 +169,12 @@ def clusters(c):
 
 
 def datastores(c):
-    out = []
+    out, where = [], {n: cl or "" for n, cl in c.db.query(Host.name, Host.cluster)}
     for d in c.db.query(Datastore).order_by(func.lower(Datastore.name)):
         p = c.platforms.get(d.platform_id)
         out.append({
             "id": d.id, "name": d.name or "", "platform": p.name if p else "", "type": p.type if p else "", "kind": d.type or "", "status": d.status or "",
-            "shared": "yes" if d.shared else "no", "host": _join(d.host_names, d.node), "host_count": d.host_count or 0, "disk": d.capacity_gb,
+            "shared": "yes" if d.shared else "no", "host": _join(d.host_names, d.node), "cluster": _join(*sorted({where.get(h.strip(), "") for h in f"{d.host_names or ''},{d.node or ''}".split(",")})), "host_count": d.host_count or 0, "disk": d.capacity_gb,
             "disk_free": round((d.capacity_gb or 0) - (d.used_gb or 0), 1), "disk_usage": _pct(d.used_gb or 0, d.capacity_gb), "vm_count": d.vm_count or 0})
     return out
 

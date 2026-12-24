@@ -305,7 +305,9 @@ a = go("vms", sort="ram", desc=True, limit=2)
 assert col(a, "name") == ["lnx-1", "win-1"] and "order=desc" in a["url"] and a["total"] == 3
 a = go("vms", ("age", "gt", "30"))
 assert a["total"] == 3 and a["url"] == "" and "age" in [c["k"] for c in a["table"]["cols"]]        # not a search-box field: no wrong link
-assert "Uygulanamayan koşul" in go("vms", ("vm_count", "gt", "3"))["notes"][0]
+a = go("vms", ("vm_count", "gt", "3"))
+assert a["total"] == 0 and "bu bilgi sanal makine listesinde yok" in a["text"] and "table" not in a, a          # not the whole list
+assert "Uygulanamayan koşul" in go("vms", ("vm_count", "gt", "3"), ("os", "is", "windows"))["notes"][0]
 a = go("vms", ("os", "is", "windows"), ("owner", "is", "nobody"))
 assert a["total"] == 0 and a["next"][0]["plan"]["filters"] == F(("os", "is", "windows")), a["next"]
 print("[4] lists and groups ok")
@@ -332,7 +334,7 @@ assert col(go("hosts", sort="cpu_usage", desc=True), "name") == ["esx01", "node1
 assert col(go("clusters", sort="ram_free", desc=True), "name") == ["DMZ", "Lab"]
 assert go("datastores", ("disk_usage", "gte", "85"))["text"].startswith("ds1")
 a = go("networks")
-assert a["total"] == 1 and col(a, "vm_count") == [1]                  # one port group on two hosts = one row; the hidden host is out
+assert a["total"] == 1 and [i["v"] for i in a["profile"] if i["k"] == "vm_count"] == [1]                  # one port group on two hosts = one row; the hidden host is out
 a = go("changes", ("change", "is", "deleted"))
 assert col(a, "name") == ["old-1"] and col(a, "user") == ["veli"] and go("changes", ("change", "is", "deleted"), days=30)["total"] == 2
 assert col(go("changes", ("user", "is", "veli"), ("change", "is", "resources")), "detail") == ["RAM: 32 GB → 64 GB"]
