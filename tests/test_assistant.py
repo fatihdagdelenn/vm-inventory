@@ -140,7 +140,7 @@ assert ap.clean({"filters": "x"})["filters"] == []
 assert ap.clean({"target": "datastores", "group_by": "datastore"})["group_by"] == "" and ap.clean({"target": "hosts", "group_by": "cluster"})["group_by"] == "cluster"
 
 shots = re.findall(r"^Q: (.+)\n(\{.+\})$", ap.SYSTEM, re.M)
-assert len(shots) == 8
+assert len(shots) == 9
 for q, js in shots:
     p = json.loads(js)
     assert set(p) == set(ap.PLAN_SCHEMA["required"]) and ap.clean(p) == p, q
@@ -150,6 +150,15 @@ case = ap.CASES[0]
 assert ap.grade(case, ap.clean({"target": "vms", "filters": good[case[0]]}))
 assert not ap.grade(case, ap.clean({"target": "vms", "filters": good[case[0]][:1]}))
 assert ap.grade(ap.CASES[-1], ap.clean({"target": "none"})) and not ap.grade(ap.CASES[-1], ap.clean({"target": "vms"}))
+R = lambda q, target, *f, **k: ap.repair(ap.clean({"target": target, "filters": F(*f), **k}), q)  # noqa: E731
+assert R("windows olan sunucuları listele", "hosts", ("os", "is", "windows"))["target"] == "vms"
+assert R("esxi 8 hostlar", "hosts", ("os", "is", "esxi 8"))["target"] == "hosts"
+assert R("RAM kullanımı %90 üstünde olan hostlar", "hosts", sort="ram_usage")["filters"] == F(("ram_usage", "gt", "90"))
+assert R("cpu kullanımı %10 altında olan makineler", "vms")["filters"] == F(("cpu_usage", "lt", "10"))
+assert R("datastores over 80% full", "datastores")["filters"] == F(("disk_usage", "gt", "80"))
+assert R("cpu %90 üstü", "vms", ("cpu_usage", "gte", "90"))["filters"] == F(("cpu_usage", "gte", "90"))    # already there
+assert R("en çok ram kullanan 5 makine", "vms", sort="ram_usage", desc=True)["limit"] == 5
+assert "limit" not in R("16 gb ram olan makineler", "vms", ("ram", "is", "16"))
 print("[3] plans ok")
 
 # ---------- answers ----------
@@ -216,6 +225,16 @@ assert go("snapshots", days=14)["total"] == 1 and go("snapshots", days=30)["tota
 assert names(go("missing_backup")) == ["win-1 (Lab)"], go("missing_backup")
 assert go("missing_backup", ("cluster", "is", "DMZ"))["total"] == 0
 assert go("none")["help"]
+a = go("vms", ("name", "is", "win-1"))
+assert a["text"] == "win-1: 4 vCPU, 32 GB RAM, 0 GB disk, çalışıyor." and ["Host", "node1"] in a["facts"], a
+assert "Daha yeni snapshot'ı olan 1 makine" in go("snapshots", days=30)["text"]
+db.add(Snapshot(platform_id=v.id, vm_id=hd.id, vm_name="hidden", vm_external_id="hidden", name="s", created_at=now - timedelta(days=99)))
+db.commit()
+a = go("snapshots", days=30)
+assert a["total"] == 0 and "Gizlenmiş cluster'larda 1 makine" in a["notes"][0], a
+a = ap.run(db, R("en çok ram kullanan 2 makine", "vms", sort="ram", desc=True))
+assert len(a["rows"]) == 2 and a["total"] == 3 and "İlk 2" in a["text"], a
+assert go("hosts", ("status", "is", "stopped"))["total"] == 0 and go("hosts", ("status", "is", "running"))["total"] == 2
 print("[4] answers ok")
 
 # ---------- jobs ----------

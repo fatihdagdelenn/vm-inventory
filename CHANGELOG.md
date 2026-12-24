@@ -30,6 +30,18 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 Phases after v1.9.0 (phase 173 →; internal v1.9.1 →).
 
+### 🎯 Assistant answers after the first real questions (phase 184)
+- "windows sunucuları listele" looked for *hosts* and found nothing: "sunucu"
+  now means a VM unless the question says host, ESXi or node, and a guest OS or
+  an owner always leads to VMs, whatever the model chose.
+- A question about one machine is answered with that machine: its CPU, RAM,
+  disk, state, IP, OS, host, datastore.
+- A percentage in the question ("%90 üstü") is applied even if the model drops
+  it; "en çok RAM kullanan 5 makine" lists five.
+- "No snapshot older than 30 days" also says how many newer ones there are, and
+  whether hidden clusters hold more.
+- The **Assistant on** switch saves at once and the menu entry appears.
+
 ### 💬 Assistant page (phase 183)
 - **Assistant** in the left menu: the conversation as a full page. It is the
   same conversation as in the side panel (Ctrl+K), which can be expanded.

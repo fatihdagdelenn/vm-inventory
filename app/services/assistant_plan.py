@@ -47,7 +47,7 @@ PLAN_SCHEMA = {
 SYSTEM = """You translate questions about a virtual machine inventory into one JSON object. Questions are Turkish or English. Output JSON only.
 
 Keys: target, filters, group_by, sort, desc, days.
-target: vms | hosts (physical servers, ESXi, node) | datastores (storage) | changes (what was created, deleted, moved, stopped, resized, by whom) | snapshots | missing_backup (VMs without a backup) | none (not about the inventory).
+target: vms (makine, sunucu, server, VM) | hosts (only when it says host, ESXi, node, hypervisor or physical) | datastores (storage) | changes (what was created, deleted, moved, stopped, resized, by whom) | snapshots | missing_backup (VMs without a backup) | none (not about the inventory).
 filters: list of {field, op, value}; all must hold. Only filters the question asks for. [] if none.
 op: is, not, gt, gte, lt, lte, empty (value missing), filled (value present). Several accepted values: "a,b".
 Fields:
@@ -76,6 +76,8 @@ Q: sahibi olmayan proxmox makineleri cluster'a göre dağıt
 {"target":"vms","filters":[{"field":"owner","op":"empty","value":""},{"field":"type","op":"is","value":"proxmox"}],"group_by":"cluster","sort":"","desc":false,"days":0}
 Q: en çok ram kullanan hostlar
 {"target":"hosts","filters":[],"group_by":"","sort":"ram_usage","desc":true,"days":0}
+Q: cpu kullanımı %75 üzeri hostlar
+{"target":"hosts","filters":[{"field":"cpu_usage","op":"gt","value":"75"}],"group_by":"","sort":"","desc":false,"days":0}
 Q: geçen hafta kim makine sildi
 {"target":"changes","filters":[{"field":"change","op":"is","value":"deleted"}],"group_by":"","sort":"","desc":false,"days":7}
 Q: datastores over 85% full
@@ -139,6 +141,35 @@ def clean(plan: dict) -> dict:
     if out["target"] not in ("vms", "hosts"):      # only these answers are grouped
         out["group_by"] = ""
     return out
+
+
+GUEST_OS = re.compile(r"windows|linux|ubuntu|debian|cent ?os|red ?hat|rhel|rocky|oracle|suse|alma|fedora|kali|photon", re.I)
+VM_ONLY = {"owner", "tag", "env", "notes", "agent", "support", "vuln", "kev", "cve", "pool", "folder", "vlan", "network", "mac", "kernel",
+           "datastore"}
+USAGE = {"cpu_usage": r"cpu|işlemci|islemci", "ram_usage": r"\bram|bellek|memory", "disk_usage": r"disk|dolu|full|depolama|storage"}
+
+
+def repair(plan: dict, question: str) -> dict:
+    """Slips of small models that the question itself settles."""
+    q, plan = question.replace("I", "ı").replace("İ", "i").lower() if re.search("[ıİşğçöü]", question) else question.lower(), dict(plan)
+    # "windows sunucular": a guest OS or an owner belongs to a VM, never to a host
+    if plan["target"] == "hosts" and any(f["field"] in VM_ONLY or (f["field"] == "os" and GUEST_OS.search(f["value"]))
+                                         for f in plan["filters"]):
+        plan["target"] = "vms"
+        plan["sort"] = "" if plan["sort"] == "vm_count" else plan["sort"]
+    # "%90 üstü" was asked but no percentage came back
+    m = re.search(r"(?:%|yüzde)\s*(\d{1,3})|(\d{1,3})\s*(?:%|percent)", q)
+    if m and plan["target"] in ("vms", "hosts", "datastores") and not any(f["field"] in USAGE for f in plan["filters"]):
+        field = "disk_usage" if plan["target"] == "datastores" else plan["sort"] if plan["sort"] in USAGE else next(
+            (k for k, rx in USAGE.items() if re.search(rx, q)), None)
+        if field:
+            low = re.search(r"alt[ıi]|\baz|below|under|less|düşük", q[m.end():])
+            plan["filters"] = plan["filters"] + [{"field": field, "op": "lt" if low else "gt", "value": m.group(1) or m.group(2)}]
+    # "en çok ram kullanan 5 makine"
+    m = re.search(r"\b(?:ilk|top|first)\s+(\d{1,2})\b|\b(\d{1,2})\s+(?:tane\s+)?(?:makine|sunucu|vm|host|datastore|machine|server)", q)
+    if m and plan["sort"]:
+        plan["limit"] = max(1, min(20, int(m.group(1) or m.group(2))))
+    return plan
 
 
 def _token(f: dict):
@@ -230,7 +261,8 @@ def _vms(db, plan, notes, L):
     q = " ".join(tokens)
     sort = VM_SORT.get(plan["sort"], "name")
     order = "desc" if plan["sort"] and plan["desc"] else "asc"
-    res = list_vms(q=q, page=1, per_page=MAX_ROWS, sort=sort, order=order, group_by="", include_hidden=False,
+    limit = plan.get("limit") or MAX_ROWS
+    res = list_vms(q=q, page=1, per_page=limit, sort=sort, order=order, group_by="", include_hidden=False,
                    db=db, user=None)
     V, total = VirtualMachine, res["total"]
     base = apply_vm_search(_visible(db, db.query(V).filter(V.is_template == False), q), q)  # noqa: E712
@@ -246,6 +278,21 @@ def _vms(db, plan, notes, L):
             ["vCPU", f"{sum(r[1] or 0 for r in recs)}"], ["RAM", _gb(sum(r[2] or 0 for r in recs) / 1024)],
             ["Disk", _gb(sum(r[3] or 0 for r in recs))]]}
     g = plan["group_by"]
+    if total == 1 and res["items"]:                       # one machine: answer with its own values
+        d = res["items"][0]
+        state = {"running": L("çalışıyor", "running"), "stopped": L("kapalı", "stopped"),
+                 "suspended": L("askıda", "suspended")}.get(d["power_state"], d["power_state"] or "?")
+        out["text"] = f"{d['name']}: {d['cpu_count'] or '?'} vCPU, {_gb((d['ram_mb'] or 0) / 1024)} RAM, {_gb(d.get('disk_total_gb'))} disk, {state}."
+        r = recs[0]
+        out["facts"] = [[k, v] for k, v in (("IP", d["ip_addresses"] or d.get("ip_manual")), ("OS", d["guest_os"]), ("Cluster", r[4]), ("Host", r[5]),
+                                            ("Datastore", r[12]), ("VLAN", r[13]), (L("Sahip", "Owner"), r[10])) if v]
+    elif total and plan["sort"] and not g:
+        label = {"name": L("ad", "name"), "cpu": "vCPU", "ram": "RAM", "disk": "disk", "cpu_usage": L("CPU kullanımı", "CPU usage"),
+                 "ram_usage": L("RAM kullanımı", "RAM usage"), "disk_usage": L("disk kullanımı", "disk usage"), "uptime": L("çalışma süresi", "uptime"),
+                 "vuln": L("açık zafiyet", "open vulnerabilities")}.get(plan["sort"])
+        if label:
+            way = L("çoktan aza", "highest first") if plan["desc"] else L("azdan çoğa", "lowest first")
+            out["text"] += " " + L(f"İlk {min(limit, total)}, sıralama {label} ({way}):", f"First {min(limit, total)} by {label} ({way}):")
     if g and total:
         pick = {"cluster": lambda r: [r[4]], "host": lambda r: [r[5]], "platform": lambda r: [r[6]], "type": lambda r: [r[7]],
                 "os": lambda r: [r[8] or r[9]], "status": lambda r: [r[0]], "owner": lambda r: [r[10]], "env": lambda r: [r[11]],
@@ -295,6 +342,8 @@ def _records(plan, recs, alias, notes, L):
         f = {**f, "field": alias.get(f["field"], f["field"])}
         if f["field"] == "type":
             f["value"] = re.sub(r"\b(vmware|vsphere|esxi)\b", "vcenter", f["value"].lower())
+        if f["field"] == "status":                          # "kapalı host" = offline
+            f["value"] = {"running": "online", "stopped": "offline"}.get(f["value"].lower(), f["value"])
         if recs and f["field"] not in recs[0]:
             notes.append(L(f"“{f['field']} {f['value']}” koşulu burada uygulanamadı.",
                            f"The condition “{f['field']} {f['value']}” does not apply here."))
@@ -330,7 +379,7 @@ def _hosts(db, plan, notes, L):
         return out
     out["rows"] = [{"title": r["name"], "url": f"/topology#h{r['id']}", "state": r["status"],
                     "sub": " · ".join(x for x in (r["cluster"] or r["platform"], f"{r['vm_count']} VM") if x),
-                    "value": f"CPU {_pc(r['cpu_usage'], L) or '—'} · RAM {_pc(r['ram_usage'], L) or '—'}"} for r in rows[:MAX_ROWS]]
+                    "value": f"CPU {_pc(r['cpu_usage'], L) or '—'} · RAM {_pc(r['ram_usage'], L) or '—'}"} for r in rows[:plan.get("limit") or MAX_ROWS]]
     return out
 
 
@@ -404,6 +453,13 @@ def _event(db, plan, notes, L, run, default_days, texts, url):
     items = [i for i in run(db, {"days": days}, Filter(db, clusters=",".join(only)), L).values()
              if not i.hold and all(n in i.text.split(":")[0].lower() for n in name)]
     items.sort(key=lambda i: i.text.lower())
+    if not only:                                            # say it when hidden clusters hold more
+        every = Filter(db)
+        every.hidden, every.hide_none = set(), False
+        extra = sum(1 for i in run(db, {"days": days}, every, L).values()
+                    if not i.hold and all(n in i.text.split(":")[0].lower() for n in name)) - len(items)
+        if extra > 0:
+            notes.append(L(f"Gizlenmiş cluster'larda {extra} makine daha var.", f"{extra} more machines are in hidden clusters."))
     rows = [{"title": i.text.split(": ")[0], "sub": i.text.split(": ", 1)[-1], "url": i.path, "value": ""} for i in items[:MAX_ROWS]]
     return {"total": len(items), "url": url, "text": texts(len(items), days), "rows": rows}
 
@@ -424,7 +480,12 @@ def run(db, plan: dict, lang: str = "tr") -> dict:
     elif target == "changes":
         out = _changes(db, plan, notes, L)
     elif target == "snapshots":
+        def newer():                                        # "none" is easier to trust with the rest next to it
+            return len(snapshot_old(db, {"days": 0}, Filter(db), L))
         out = _event(db, plan, notes, L, snapshot_old, 0, lambda n, d: (
+            L(f"{d} günden eski snapshot yok. Daha yeni snapshot'ı olan {newer()} makine var.",
+              f"No snapshot is older than {d} days. {newer()} machines have a newer one.") if d and not n else
+            L("Hiç snapshot yok.", "There are no snapshots.") if not n else
             L(f"{d} günden eski snapshot'ı olan {n} makine var.", f"{n} machines have a snapshot older than {d} days.") if d
             else L(f"Snapshot'ı olan {n} makine var.", f"{n} machines have a snapshot.")), "/snapshots")
     elif target == "missing_backup":

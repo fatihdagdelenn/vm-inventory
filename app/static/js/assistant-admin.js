@@ -84,6 +84,10 @@ const AskAdmin = {
     g('asList').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) g('asModel').value = b.dataset.m; });
     g('asModels').addEventListener('click', AskAdmin.models); g('asSave').addEventListener('click', () => AskAdmin.save(false));
     g('asTest').addEventListener('click', () => AskAdmin.save(true)); g('asFull').addEventListener('click', () => AskAdmin.check(false));
+    g('asOn').addEventListener('change', async () => {       // the switch works at once; reload brings the menu entry
+      try { await App.api('/api/assistant/settings', { method: 'PUT', body: AskAdmin.form() }); location.hash = 'tabAssistant'; location.reload(); }
+      catch (e) { g('asOn').checked = !g('asOn').checked; }
+    });
     g('asKeyDel').addEventListener('click', () => AskAdmin.save(false, { clear_key: true }));
     if (location.hash === '#tabAssistant') {       // may already be open (settings.js follows the hash)
       const link = document.querySelector('a[href="#tabAssistant"]');

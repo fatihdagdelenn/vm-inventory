@@ -36,7 +36,7 @@ def messages(question: str, history=None) -> list:
 
 def plan_for(cfg: dict, question: str, history=None):
     r = complete(cfg, messages(question, history), ap.PLAN_SCHEMA)
-    return ap.clean(extract_json(r["text"])), r
+    return ap.repair(ap.clean(extract_json(r["text"])), question), r
 
 
 def _start(kind: str, user_id: int, work) -> str:
