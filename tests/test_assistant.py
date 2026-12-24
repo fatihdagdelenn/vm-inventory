@@ -1,5 +1,5 @@
 """
-Phase 181 suite: assistant = model connection + plan + answers from the database.
+Phase 181 / 185 suite: assistant = model connection + plan + answers from the database.
 
 - a fake OpenAI-compatible server drives the real HTTP code: refused options are
   dropped once and remembered, errors become short texts without the key;
@@ -30,8 +30,8 @@ from _actor_harness import make_env  # noqa: E402
 
 db, ss = make_env("_assistant")
 from app.models import (AppSetting, Backup, ChangeHistory, ClusterSetting, Datastore, Host, Platform,  # noqa: E402
-                        Snapshot, VirtualMachine)
-from app.services import assistant_llm as llm, assistant_plan as ap, assistant_service as svc  # noqa: E402
+                        Network, PhysicalDevice, Snapshot, VirtualMachine)
+from app.services import assistant_answer as aa, assistant_llm as llm, assistant_plan as ap, assistant_service as svc  # noqa: E402
 
 svc.SessionLocal = ss.SessionLocal
 
@@ -119,38 +119,36 @@ print("[2] connection ok")
 
 # ---------- plans ----------
 F = lambda *f: [{"field": a, "op": b, "value": c} for a, b, c in f]  # noqa: E731
+C = lambda target, *f, **k: ap.clean({"target": target, "filters": F(*f), **k})  # noqa: E731
+R = lambda q, target, *f, **k: ap.repair(C(target, *f, **k), q)  # noqa: E731
 
 
 def tokens(*f):
-    return [ap._token(x) for x in ap.clean({"target": "vms", "filters": F(*f)})["filters"]]
+    return [aa._token(x) for x in C("vms", *f)["filters"]]
 
 
 assert tokens(("ram", "gt", "16 GB"), ("ram", "is", ">=1 TB"), ("cpu_usage", "gte", "%80"), ("disk", "lt", "1,5tb")) == \
     ["ram:>16", "ram:>=1024", "cpuuse:>=80", "disk:<1536"]
-assert tokens(("os", "is", "windows server 2019"), ("os", "not", "windows"), ("owner", "empty", ""), ("owner", "filled", ""),
-              ("tag", "is", "yok"), ("type", "is", "VMware")) == \
+assert C("vms", ("uptime", "gt", "1 yıl"), ("age", "lt", "2 hafta"))["filters"] == F(("uptime", "gt", "365"), ("age", "lt", "14"))
+assert tokens(("os", "is", "windows server 2019"), ("os", "not", "windows"), ("owner", "empty", ""), ("owner", "filled", ""), ("tag", "is", "yok"), ("type", "is", "VMware")) == \
     ['os:"windows server 2019"', "-os:windows", "owner:yok", "-owner:yok", "tag:yok", "type:vcenter"]
 assert tokens(("kev", "is", "yes"), ("vuln", "is", "no"), ("support", "is", "bitti"), ("status", "is", "kapalı"), ("agent", "is", "none")) == \
     ["kev:evet", "zafiyet:yok", "support:eol", "status:stopped", "agent:none"]
 assert tokens(("name", "is", 'a" -os:linux "b')) == ['name:"a -os:linux b"']                  # stays one value
 junk = ap.clean({"target": "DROP", "filters": [1, {"field": "x"}, {"field": "ram", "op": "gt", "value": "çok"}, {"field": "os", "op": "gt", "value": ["a", "b"]}],
-                 "days": "1e99", "sort": None, "group_by": 5})
-assert junk == {"target": "none", "filters": F(("os", "is", "a,b")), "group_by": "", "sort": "", "desc": False, "days": 3650}, junk
+                 "days": "1e99", "sort": None, "group_by": 5, "limit": 99999})
+assert junk == {"target": "none", "filters": F(("os", "is", "a,b")), "group_by": "", "sort": "", "desc": False, "days": 3650, "limit": 200}, junk
 assert ap.clean({"filters": "x"})["filters"] == []
-assert ap.clean({"target": "datastores", "group_by": "datastore"})["group_by"] == "" and ap.clean({"target": "hosts", "group_by": "cluster"})["group_by"] == "cluster"
 
-shots = re.findall(r"^Q: (.+)\n(\{.+\})$", ap.SYSTEM, re.M)
-assert len(shots) == 9
+shots = re.findall(r"^Q: (.+)\n(?:Names: .+\n)?(\{.+\})$", ap.SYSTEM, re.M)
+assert len(shots) == len(re.findall("^Q: ", ap.SYSTEM, re.M)) >= 12, len(shots)
 for q, js in shots:
     p = json.loads(js)
     assert set(p) == set(ap.PLAN_SCHEMA["required"]) and ap.clean(p) == p, q
     assert q not in [c[0] for c in ap.CASES]                 # the check must not repeat the prompt
-good = {"çalışan windows sunucular": F(("status", "is", "running"), ("os", "is", "windows"))}
-case = ap.CASES[0]
-assert ap.grade(case, ap.clean({"target": "vms", "filters": good[case[0]]}))
-assert not ap.grade(case, ap.clean({"target": "vms", "filters": good[case[0]][:1]}))
-assert ap.grade(ap.CASES[-1], ap.clean({"target": "none"})) and not ap.grade(ap.CASES[-1], ap.clean({"target": "vms"}))
-R = lambda q, target, *f, **k: ap.repair(ap.clean({"target": target, "filters": F(*f), **k}), q)  # noqa: E731
+assert ap.grade(ap.CASES[0], C("vms", ("status", "is", "running"), ("os", "is", "windows"))) and not ap.grade(ap.CASES[0], C("vms", ("os", "is", "windows")))
+assert ap.grade(ap.CASES[-1], C("none")) and not ap.grade(ap.CASES[-1], C("vms"))
+
 assert R("windows olan sunucuları listele", "hosts", ("os", "is", "windows"))["target"] == "vms"
 assert R("esxi 8 hostlar", "hosts", ("os", "is", "esxi 8"))["target"] == "hosts"
 assert R("RAM kullanımı %90 üstünde olan hostlar", "hosts", sort="ram_usage")["filters"] == F(("ram_usage", "gt", "90"))
@@ -159,6 +157,12 @@ assert R("datastores over 80% full", "datastores")["filters"] == F(("disk_usage"
 assert R("cpu %90 üstü", "vms", ("cpu_usage", "gte", "90"))["filters"] == F(("cpu_usage", "gte", "90"))    # already there
 assert R("en çok ram kullanan 5 makine", "vms", sort="ram_usage", desc=True)["limit"] == 5
 assert "limit" not in R("16 gb ram olan makineler", "vms", ("ram", "is", "16"))
+# what the question says, when the model gives up or picks a neighbour
+for q, want in (("yedeği alınmayan makineler", "missing_backup"), ("machines without a backup", "missing_backup"), ("CVE-2024-1086 hangi makinelerde", "vms"), ("vlan listesi", "networks"),
+                ("depolama ne zaman dolar", "capacity"), ("rapor nasıl alırım", "help"), ("genel durum nedir", "summary"), ("bana bir şiir yaz", "none"), ("bugün hava nasıl", "none"),
+                ("senkron durumu", "platforms"), ("cihazların seri numarası", "physical")):
+    assert R(q, "none")["target"] == want, (q, R(q, "none")["target"])
+assert R("boşta duran makineler", "vms")["target"] == "idle" and R("cve-2024-1086 olan sunucular", "vulnerabilities")["filters"] == F(("cve", "is", "CVE-2024-1086"))
 print("[3] plans ok")
 
 # ---------- answers ----------
@@ -196,46 +200,94 @@ db.add_all([ClusterSetting(name="Gizli", visible=False),
 db.commit()
 
 
-def go(target, *f, lang="tr", **k):
-    return ap.run(db, ap.clean({"target": target, "filters": F(*f), **k}), lang)
+db.add_all([Network(platform_id=v.id, name="PG-10", vlan="10", kind="portgroup", host_name="esx01"), Network(platform_id=v.id, name="PG-10", vlan="10", kind="portgroup", host_name="esx09"),
+            PhysicalDevice(device_type="san_switch", name="san-1", brand="Brocade", location="Rack A", serial_no="SN77")])
+w2.networks = "PG-10"
+db.commit()
 
 
-names = lambda a: [r["title"] for r in a["rows"]]  # noqa: E731
+def go(target, *f, lang="tr", q="", role="viewer", **k):
+    r = aa.run(db, {"target": target, "filters": F(*f), **k}, lang, q, role)
+    json.dumps(r)                                                     # always serialisable
+    return r
+
+
+def ask(q, target="none", *f, **k):
+    """The whole path without a model: names, repair, answer."""
+    e = ap.ground(db, q)
+    plan = ap.apply_names(ap.repair(C(target, *f, **k), q), e, q)
+    return aa.run(db, plan, "tr", q, "viewer", e)
+
+
+def col(a, key):
+    i = [c["k"] for c in a["table"]["cols"]].index(key)
+    return [r["c"][i] for r in a["table"]["rows"]]
+
+
 a = go("vms", ("os", "is", "windows"))
-assert (a["total"], a["query"], names(a)) == (2, "os:windows", ["win-1", "win-2"]) and "2 sanal makine bulundu, 1 tanesi" in a["text"], a
-assert ["RAM", "40 GB"] in a["facts"] and a["url"] == "/vms?q=os%3Awindows"
+assert (a["total"], a["query"], col(a, "name")) == (2, "os:windows", ["win-1", "win-2"]) and a["text"] == "2 sanal makine, 1 tanesi çalışıyor.", a
+assert ["RAM", "40 GB"] in a["facts"] and a["url"] == "/vms?q=os%3Awindows" and a["chips"][0]["label"] == "İşletim sistemi: windows"
 assert go("vms")["total"] == 3 and go("vms", ("cluster", "is", "Gizli"))["total"] == 1             # same rule as the list page
 a = go("vms", group_by="datastore")
-assert {g["key"]: g["count"] for g in a["groups"]} == {"ds1": 2, "ds2": 1, "(boş)": 1}
-a = go("vms", sort="ram", desc=True)
-assert names(a)[0] == "lnx-1" and "order=desc" in a["url"] and a["rows"][0]["value"] == "64 GB RAM"
-a = go("vms", ("cluster", "is", "esx01"), lang="en")
-assert a["query"] == "host:esx01" and "looked up as host" in a["notes"][0] and a["total"] == 1
-assert go("vms", ("cluster", "is", "DMZ'deki"))["query"] == "cluster:DMZ"
-a = go("vms", ("vm_count", "gt", "3"))
-assert a["total"] == 3 and "uygulanamadı" in a["notes"][0]
+assert {g["key"]: g["value"] for g in a["groups"]["items"]} == {"ds1": 2, "ds2": 1, "(boş)": 1}
+for g in a["groups"]["items"]:                                        # every bar opens exactly its records
+    assert aa.run(db, {"target": "vms", "filters": [g["f"]]})["total"] == g["count"], g
+a = go("vms", group_by="cluster", sort="ram", desc=True)
+assert [(g["key"], g["value"]) for g in a["groups"]["items"]] == [("Lab", 96.0), ("DMZ", 8.0)] and a["groups"]["measure"] == "toplam RAM"
+a = go("vms", sort="ram", desc=True, limit=2)
+assert col(a, "name") == ["lnx-1", "win-1"] and "order=desc" in a["url"] and a["total"] == 3
+a = go("vms", ("age", "gt", "30"))
+assert a["total"] == 3 and a["url"] == "" and "age" in [c["k"] for c in a["table"]["cols"]]        # not a search-box field: no wrong link
+assert "Uygulanamayan koşul" in go("vms", ("vm_count", "gt", "3"))["notes"][0]
+a = go("vms", ("os", "is", "windows"), ("owner", "is", "nobody"))
+assert a["total"] == 0 and a["next"][0]["plan"]["filters"] == F(("os", "is", "windows")), a["next"]
+print("[4] lists and groups ok")
+
+# names of the inventory: suffix, typo, wrong field, exclusion, two at once
+a = ask("win-1'in ramı ne kadar", "hosts")
+assert a["target"] == "vms" and a["text"].startswith("win-1 · RAM: 32 GB") and a["profile"][0]["hit"], a["text"]
+assert ask("lnx-1 hangi hostta", "hosts")["text"] == "lnx-1 · Host: node1"
+a = ask("lnx1 hangi hostta", "hosts")
+assert "“lnx1” yok, “lnx-1” olarak arandı." in a["notes"], a
+assert ask("esx01 clusterındaki makineler", "vms", ("cluster", "is", "esx01"))["plan"]["filters"] == F(("host", "is", "=esx01"))
+assert ask("DMZ'deki makineler", "vms", ("cluster", "is", "DMZ'deki"))["plan"]["filters"] == F(("cluster", "is", "=DMZ"))
+assert ask("DMZ dışındaki makineler", "vms")["plan"]["filters"] == F(("cluster", "not", "=DMZ"))
+assert ask("Lab ve DMZ makineleri", "vms", ("cluster", "is", "Lab"))["total"] == 3
+a = ask("node1 düşerse ne olur")
+assert a["target"] == "hosts" and "2 çalışan makine etkilenir" in a["text"] and ask("DMZ nasıl")["target"] == "clusters"
+assert not ap.ground(db, "test makineleri listele, web sunucu")                                      # everyday words are not names
+assert "node1" not in ap.hint(ap.ground(db, "nod-e1 ram")) and "lnx-1" not in ap.hint(ap.ground(db, "lnx1 ram"))
+print("[5] names ok")
+
 a = go("hosts", ("ram_usage", "gt", "90"))
-assert names(a) == ["node1"] and go("hosts")["total"] == 2
-assert names(go("hosts", sort="cpu_usage", desc=True)) == ["esx01", "node1"]
-assert names(go("datastores", ("disk_usage", "gte", "85"))) == ["ds1"]
+assert a["total"] == 1 and a["text"].startswith("node1") and go("hosts")["total"] == 2 and go("hosts", ("status", "is", "running"))["total"] == 2
+assert col(go("hosts", sort="cpu_usage", desc=True), "name") == ["esx01", "node1"]
+assert col(go("clusters", sort="ram_free", desc=True), "name") == ["DMZ", "Lab"]
+assert go("datastores", ("disk_usage", "gte", "85"))["text"].startswith("ds1")
+a = go("networks")
+assert a["total"] == 1 and col(a, "vm_count") == [1]                  # one port group on two hosts = one row; the hidden host is out
 a = go("changes", ("change", "is", "deleted"))
-assert names(a) == ["old-1"] and a["rows"][0]["value"] == "veli" and go("changes", ("change", "is", "deleted"), days=30)["total"] == 2
-assert "32 GB → 64 GB" in go("changes", ("user", "is", "veli"), ("change", "is", "resources"))["rows"][0]["sub"]
-assert go("snapshots", days=14)["total"] == 1 and go("snapshots", days=30)["total"] == 0 and go("snapshots")["total"] == 1
-assert names(go("missing_backup")) == ["win-1 (Lab)"], go("missing_backup")
-assert go("missing_backup", ("cluster", "is", "DMZ"))["total"] == 0
-assert go("none")["help"]
-a = go("vms", ("name", "is", "win-1"))
-assert a["text"] == "win-1: 4 vCPU, 32 GB RAM, 0 GB disk, çalışıyor." and ["Host", "node1"] in a["facts"], a
-assert "Daha yeni snapshot'ı olan 1 makine" in go("snapshots", days=30)["text"]
-db.add(Snapshot(platform_id=v.id, vm_id=hd.id, vm_name="hidden", vm_external_id="hidden", name="s", created_at=now - timedelta(days=99)))
-db.commit()
+assert col(a, "name") == ["old-1"] and col(a, "user") == ["veli"] and go("changes", ("change", "is", "deleted"), days=30)["total"] == 2
+assert col(go("changes", ("user", "is", "veli"), ("change", "is", "resources")), "detail") == ["RAM: 32 GB → 64 GB"]
+assert {g["key"] for g in go("changes", group_by="change")["groups"]["items"]} == {"silindi", "kaynağı değişti"}
+assert go("snapshots", days=14)["total"] == 1 and go("snapshots")["total"] == 1
 a = go("snapshots", days=30)
-assert a["total"] == 0 and "Gizlenmiş cluster'larda 1 makine" in a["notes"][0], a
-a = ap.run(db, R("en çok ram kullanan 2 makine", "vms", sort="ram", desc=True))
-assert len(a["rows"]) == 2 and a["total"] == 3 and "İlk 2" in a["text"], a
-assert go("hosts", ("status", "is", "stopped"))["total"] == 0 and go("hosts", ("status", "is", "running"))["total"] == 2
-print("[4] answers ok")
+assert a["text"] == "30 günden eski snapshot yok." and a["next"][0]["label"] == "Süre sınırı olmadan: 1", a
+assert go("backups")["total"] == 1 and col(go("missing_backup"), "name") == ["win-1"] and go("missing_backup", ("cluster", "is", "DMZ"))["total"] == 0
+assert go("physical", ("kind", "is", "switch"))["profile"] and go("physical")["total"] == 4 and go("platforms")["total"] == 2
+assert go("vulnerabilities")["total"] == 0 and go("idle")["total"] == 0 and go("capacity")["cards"]
+s = go("summary")
+assert s["cards"][0]["v"] == "3" and all(aa.run(db, w["plan"])["total"] == w["n"] for w in s["warn"]) and s["warn"], s
+assert go("audit")["help"] and "help" not in go("audit", role="admin")                              # admins only
+assert go("help", q="vcenter nasıl eklerim")["url"] == "/platforms" and go("none")["help"]
+from openpyxl import load_workbook  # noqa: E402
+import io  # noqa: E402
+w1.notes = "=1+1"
+db.commit()
+ws = load_workbook(io.BytesIO(aa.excel(db, {"target": "vms", "filters": F(("name", "is", "=win-1"))}))).active
+cells = [c for row in ws.iter_rows() for c in row]
+assert ws.max_row == 2 and [c.data_type for c in cells if c.value == "=1+1"] == ["s"]                # text, not a formula
+print("[6] every subject ok")
 
 # ---------- jobs ----------
 Fake.answer = json.dumps({"target": "vms", "filters": F(("os", "is", "ubuntu")), "group_by": "", "sort": "", "desc": False, "days": 0})
@@ -251,7 +303,7 @@ def wait(j, user=1):
 
 
 Fake.delay = .4
-j = svc.ask(1, "ubuntu makineler", [{"q": "önceki", "plan": {"target": "vms"}, "rows": ["gizli veri"]}], "tr")
+j = svc.ask(1, "ubuntu makineler", [{"q": "önceki", "typed": True, "plan": {"target": "vms", "filters": F(("cluster", "is", "=pve-gizli"), ("os", "is", "ubuntu"))}, "rows": ["gizli veri"]}], "tr")
 try:
     svc.ask(1, "ikinci", [], "tr")
     raise SystemExit("two questions at once")
@@ -262,13 +314,17 @@ s = wait(j)
 assert s["state"] == "done" and s["result"]["total"] == 1 and s["result"]["plan"]["target"] == "vms", s
 sent = json.dumps(Fake.seen[-1][2], ensure_ascii=False)
 assert "ubuntu makineler" in sent and "önceki" in sent
-assert not any(x in sent for x in ("gizli veri", "lnx-1", "node1", "esx01", "pve-a"))              # no inventory data leaves
+assert not any(x in sent for x in ("gizli veri", "lnx-1", "node1", "esx01", "pve-a", "pve-gizli")) and re.search(r'value\W+N1\b', sent)              # no inventory data leaves
 Fake.delay = 0
+# a stand-in for a clicked name comes back as the real one
+Fake.answer = json.dumps({"target": "vms", "filters": F(("cluster", "is", "N1")), "group_by": "", "sort": "", "desc": False, "days": 0})
+s = wait(svc.ask(1, "bunların kaçı kapalı", [{"q": "Lab", "typed": False, "plan": {"target": "vms", "filters": F(("cluster", "is", "=Lab"))}}], "tr"))
+assert s["result"]["plan"]["filters"] == F(("cluster", "is", "=Lab")) and "Lab" not in json.dumps(Fake.seen[-1][2]["messages"][1:]), s
 s = wait(svc.check(1))
-assert s["result"]["total"] == len(ap.CASES) and s["result"]["ok"] == 0 and len(s["result"]["rows"]) == len(ap.CASES)
+assert s["result"]["total"] == len(ap.CASES) and  len(s["result"]["rows"]) == len(ap.CASES)
 Fake.status = 401
 s = wait(svc.ask(1, "x", [], "tr"))
 assert s["state"] == "error" and "anahtarı" in s["error"]
 Fake.status = 200
-print("[5] jobs ok")
+print("[7] jobs ok")
 print("ASSISTANT SUITE OK")

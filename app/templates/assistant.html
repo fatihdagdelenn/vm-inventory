@@ -1,13 +1,17 @@
 {% extends "base.html" %}
 {% block content %}
 {% if assistant_on %}
-<div class="as-page card panel">
-  <div class="as-scroll" id="askBody"></div>
-  <form class="as-form" id="askForm">
-    <textarea id="askQ" class="form-control" rows="2" maxlength="500" data-i18n-ph="as.ph" placeholder="Sorunuzu yazın…"></textarea>
-    <button type="button" class="btn btn-outline-secondary d-none" id="askClear" data-i18n-title="as.clear" title="Temizle"><i class="bi bi-trash"></i></button>
-    <button class="btn btn-primary" id="askSend" data-i18n-title="as.btn" title="Sor"><i class="bi bi-arrow-up"></i></button>
-  </form>
+<div class="as-page" id="askPage">
+  <aside class="as-side" id="askSide">
+    <button type="button" class="btn btn-primary w-100" id="askNew"><i class="bi bi-plus-lg"></i> <span data-i18n="as.new">Yeni sohbet</span></button>
+    <div class="as-chats" id="askChats"></div>
+    <p class="as-priv" data-i18n="as.priv">Sohbetler yalnız sizin hesabınızda saklanır: soru ve arama koşulu. Cevaplar her açılışta güncel veriden üretilir.</p>
+  </aside>
+  <section class="as-main card panel">
+    <button type="button" class="as-sideb" id="askSideBtn" data-i18n-title="as.chats" title="Sohbetler"><i class="bi bi-layout-sidebar"></i></button>
+    <div class="as-scroll" id="askBody"></div>
+    {% include "_ask_form.html" %}
+  </section>
 </div>
 {% else %}
 <div class="card panel as-off"><i class="bi bi-stars"></i><p data-i18n="as.offT">Asistan kapalı.</p>

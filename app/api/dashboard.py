@@ -302,7 +302,7 @@ def _to_float(v):
 
 @router.get("/insights")
 def insights(no_local: int = 0, db: Session = Depends(get_db),
-             user: User = Depends(get_current_user)):
+             user: User = Depends(get_current_user), all_idle: int = 0):
     """
         Premium 'smart' metrics: capacity forecast, zombie (idle) VMs, small trend
         series (sparklines) and liveness/sync info.
@@ -535,7 +535,7 @@ def insights(no_local: int = 0, db: Session = Depends(get_db),
     sync_interval = get_int_setting(db, "sync_interval_minutes", 15)
 
     return {"forecast": forecast,
-            "zombies": zombies[:10], "zombie_savings": zombie_savings,
+            "zombies": zombies if all_idle else zombies[:10], "zombie_savings": zombie_savings,
             "zombie_basis": zombie_basis,
             "spark": {"vms": spark_vms, "activity": spark_activity},
             "live": {"last_sync": last_sync, "interval_minutes": sync_interval}}

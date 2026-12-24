@@ -531,7 +531,13 @@ How it works: authorization code flow with PKCE; `state` and `nonce` in a short-
 
 Ask the inventory in your own words: *"running windows machines above 16 GB"*, *"hosts using the most RAM"*, *"who deleted machines last week"*. The **Assistant** page and the **Ask** button (Ctrl+K) on every page appear once **Administration → Assistant** is switched on.
 
-The model does one thing: it turns the question into filters. The application runs the search, so counts and names are always the inventory's own. Only the question text (plus the filters of the previous two questions) is sent to the model. With an external API those questions leave your network; the settings page says so.
+<img src="docs/screenshots/assistant.png" alt="Assistant" width="900">
+
+**What it can answer:** VMs, hosts, clusters, datastores, networks, snapshots, backups and VMs without one, changes and who made them, vulnerabilities, physical devices, platforms and syncs, idle VMs, capacity forecast, a general summary, the audit log (admins), and how to do something in the application.
+
+**Working with an answer:** the conditions it understood are shown as chips; remove one and the answer changes at once. Sort the table, click a bar to open its records, download the list as Excel, open it on its page. Type part of a name and press Tab to complete it. Chats are kept in your account (last 40, question and conditions only) and always show current data. The assistant only reads; it changes nothing.
+
+The model does one thing: it turns the question into filters. The application runs the search, so counts and names are always the inventory's own. Only the question, which words in it are names, and the questions and filters of the previous two turns are sent to the model; names you did not type yourself are replaced by stand-ins. With an external API those questions leave your network; the settings page says so.
 
 **Any OpenAI-compatible server works.** Enter the address (usually ending in `/v1`), a key if it needs one, and the model name.
 
@@ -557,6 +563,7 @@ docker compose logs -f llm        # "listening" = ready
 
 - The example is Qwen3 4B (about 2.5 GB file, plan 4 GB of RAM). A Turkish alternative is a community instruct build of TÜBİTAK's Bilge 9B (about 5.6 GB, plan 8 GB of RAM; read its licence): `https://huggingface.co/tekneenes/RaceOfTech-Bilge-9B-Instruct-v2.2-GGUF/resolve/main/RaceOfTech-Bilge-9B-Instruct-v2.2-Q4_K_M.gguf`
 - Then **Administration → Assistant → Save and test**, and **Check the model** for a score.
+- The first question after a restart takes longer on a CPU while the model reads its instructions; later ones reuse them.
 - Changing the model: replace the file, `docker compose restart llm`.
 - A new model format may need a newer server: `docker compose pull llm && docker compose up -d`.
 - **Offline server:** copy the GGUF file into `models/` and move the image with `docker save` / `docker load`.

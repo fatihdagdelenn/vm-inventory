@@ -11,6 +11,7 @@ import time
 import uuid
 
 from ..database import SessionLocal
+from . import assistant_answer as answer
 from . import assistant_plan as ap
 from .assistant_llm import LlmError, complete, config, extract_json
 
@@ -24,19 +25,45 @@ class Busy(Exception):
     pass
 
 
-def messages(question: str, history=None) -> list:
-    """System text + the last two exchanges (question + plan, no results)."""
-    out = [{"role": "system", "content": ap.SYSTEM}]
+def messages(question: str, history=None, ents=()):
+    """-> (messages, hidden names). The last two exchanges go along as question +
+    plan, never results. A name in an earlier plan that the user did not type
+    himself (a clicked bar, a corrected typo) is replaced by a stand-in, so no
+    inventory data reaches the model."""
+    out, hidden = [{"role": "system", "content": ap.SYSTEM}], {}
     for h in (history or [])[-2:]:
-        if isinstance(h, dict) and isinstance(h.get("plan"), dict) and h.get("q"):
-            out += [{"role": "user", "content": "Q: " + str(h["q"])[:MAX_QUESTION]},
-                    {"role": "assistant", "content": json.dumps(ap.clean(h["plan"]), ensure_ascii=False, separators=(",", ":"))}]
-    return out + [{"role": "user", "content": "Q: " + question}]
+        if not (isinstance(h, dict) and isinstance(h.get("plan"), dict) and h.get("q")):
+            continue
+        q, plan = str(h["q"])[:MAX_QUESTION] if h.get("typed") else "(selected on the page)", ap.clean(h["plan"])
+        plan.pop("limit", None)
+        for f in plan["filters"]:
+            if f["field"] in ap.NUMERIC or not f["value"]:
+                continue
+            if f["value"].startswith("=") or f["value"].lower() not in q.lower():
+                bare = f["value"].replace("=", "")
+                if h.get("typed") and bare.lower() in q.lower():
+                    f["value"] = bare
+                elif f["field"] in SAFE_FIELDS:
+                    f["value"] = bare
+                else:
+                    key = f"N{len(hidden) + 1}"
+                    hidden[key], f["value"] = f["value"], key
+        out += [{"role": "user", "content": "Q: " + q}, {"role": "assistant", "content": json.dumps(plan, ensure_ascii=False, separators=(",", ":"))}]
+    return out + [{"role": "user", "content": "Q: " + question + ap.hint(ents)}], hidden
 
 
-def plan_for(cfg: dict, question: str, history=None):
-    r = complete(cfg, messages(question, history), ap.PLAN_SCHEMA)
-    return ap.repair(ap.clean(extract_json(r["text"])), question), r
+# fixed vocabulary, not names from the inventory
+SAFE_FIELDS = {"status", "type", "env", "agent", "support", "vuln", "kev", "cve", "severity", "change", "shared", "protected", "n1", "os", "kind"}
+
+
+def plan_for(cfg: dict, question: str, history=None, ents=()):
+    msgs, hidden = messages(question, history, ents)
+    r = complete(cfg, msgs, ap.PLAN_SCHEMA)
+    plan = ap.clean(extract_json(r["text"]))
+    for f in plan["filters"]:
+        f["value"] = ",".join(hidden.get(p.strip(), p) for p in f["value"].split(",")) if hidden else f["value"]
+    plan["filters"] = [f for f in plan["filters"] if f["value"] or f["op"] in ("empty", "filled")]
+    return ap.apply_names(ap.repair(plan, question), list(ents), question), r
 
 
 def _start(kind: str, user_id: int, work) -> str:
@@ -67,15 +94,15 @@ def _start(kind: str, user_id: int, work) -> str:
     return jid
 
 
-def ask(user_id: int, question: str, history, lang: str) -> str:
+def ask(user_id: int, question: str, history, lang: str, role: str = "viewer") -> str:
     def work(db, job):
-        cfg = config(db)
+        cfg, ents = config(db), ap.ground(db, question)
         db.commit()                                 # no open transaction while the model thinks
-        plan, r = plan_for(cfg, question, history)
+        plan, r = plan_for(cfg, question, history, ents)
         if job["stop"]:
             return {}
         logger.info("Assistant: target=%s, model %.1f s, %s+%s tokens", plan["target"], r["seconds"], r["tokens_in"], r["tokens_out"])
-        return {**ap.run(db, plan, lang), "plan": plan, "model_seconds": r["seconds"]}
+        return {**answer.run(db, plan, lang, question, role, ents), "model_seconds": r["seconds"]}
     return _start("ask", user_id, work)
 
 
@@ -115,3 +142,36 @@ def stop(jid: str, user_id: int) -> None:
         j["stop"] = True
         if j["kind"] == "ask":                      # the HTTP call ends on its own; free the user's slot now
             j["kind"] = "stopped"
+
+
+# ---------- warm-up ----------
+_warm = {"key": None, "t": 0.0}
+
+
+def warm(user_id: int) -> bool:
+    """Let a LOCAL model read the instructions before the first question. Only
+    for in-house addresses (an API would bill it), at most every 10 minutes."""
+    import ipaddress
+    from urllib.parse import urlsplit
+    db = SessionLocal()
+    try:
+        cfg = config(db)
+    finally:
+        db.close()
+    host = urlsplit(cfg["url"]).hostname or ""
+    try:
+        local = ipaddress.ip_address(host).is_private
+    except ValueError:
+        local = "." not in host
+    key = (cfg["url"], cfg["model"])
+    if not (cfg["enabled"] and local) or (_warm["key"] == key and time.monotonic() - _warm["t"] < 600):
+        return False
+    _warm.update(key=key, t=time.monotonic())
+
+    def body():
+        try:
+            complete(cfg, messages("özet")[0], ap.PLAN_SCHEMA)
+        except LlmError:
+            _warm["key"] = None
+    threading.Thread(target=body, daemon=True, name="assistant-warm").start()
+    return True

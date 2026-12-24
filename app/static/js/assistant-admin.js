@@ -63,7 +63,7 @@ const AskAdmin = {
         rows.map(r => '<div class="as-chk"><i class="bi ' + (r.ok ? 'bi-check-circle-fill ok' : 'bi-x-circle-fill bad') + '"></i><span>' + App.esc(r.q) + (r.ok ? '' : '<small>' + App.esc(r.error || AskAdmin.brief(r.plan)) + '</small>') + '</span><em>' + (r.seconds == null ? '' : r.seconds + ' ' + t('as.sec', 'sn')) + '</em></div>').join('');
     };
     try {
-      show([], quick ? 1 : 12, 0);
+      show([], quick ? 1 : 24, 0);
       const r = await App.api('/api/assistant/check', { method: 'POST', body: { quick: quick } });
       const j = await Ask_wait(r.id, (s, job) => { const p = job.progress; if (p) show(p.rows, p.total, s); });
       if (j.state !== 'done') box.innerHTML = '<div class="as-err"><i class="bi bi-exclamation-circle"></i> ' + App.esc(j.error) + '</div>';

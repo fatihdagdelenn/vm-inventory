@@ -30,6 +30,29 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 Phases after v1.9.0 (phase 173 →; internal v1.9.1 →).
 
+### 🧭 Assistant that knows the whole inventory, new chat page (phase 185)
+- **Every subject of the application** can be asked: VMs, hosts, clusters,
+  datastores, networks, snapshots, backups, VMs without a backup, changes,
+  vulnerabilities, physical devices, platforms and their last sync, idle VMs,
+  capacity forecast, a general summary, the audit log (admins) and "how do I…".
+- **Names are recognised by the application**, not left to the model: Turkish
+  suffixes ("web-07'nin"), "web07" for "web-07", small typos (the answer says
+  what was searched), several names in one question, "except".
+- One machine or host is answered as a profile with its last 30 days; "what if
+  this host fails" says how many VMs are affected and whether they fit elsewhere.
+- **What was understood** is shown as chips; removing one answers again without
+  the model. Tables can be sorted and extended, bars open their records, every
+  list downloads as Excel, follow-ups are suggested, names complete with Tab.
+- Chats are kept per account (the last 40) as question + conditions, never
+  results; opening one reads current data.
+- A question without a match says which condition to drop and what that gives.
+- **Check the model** now has 24 questions.
+- Names from the inventory that the user did not type are not sent to the model;
+  in follow-up questions they are replaced by stand-ins.
+- *Honest limits:* read-only. The instructions are longer, so the first question
+  after a restart takes longer on a CPU. Scores of a real model with the new
+  questions are not known yet.
+
 ### 🎯 Assistant answers after the first real questions (phase 184)
 - "windows sunucuları listele" looked for *hosts* and found nothing: "sunucu"
   now means a VM unless the question says host, ESXi or node, and a guest OS or

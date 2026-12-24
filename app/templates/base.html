@@ -148,15 +148,12 @@
 <div class="offcanvas offcanvas-end as-panel" tabindex="-1" id="askPanel">
   <div class="offcanvas-header as-head">
     <h5 class="offcanvas-title me-auto"><i class="bi bi-stars"></i> <span data-i18n="as.title">Asistan</span></h5>
-    <button type="button" class="btn btn-sm btn-link d-none" id="askClear" data-i18n="as.clear">Temizle</button>
+    <button type="button" class="btn btn-sm btn-link" id="askNew" data-i18n-title="as.new" title="Yeni sohbet"><i class="bi bi-plus-lg"></i></button>
     <a class="btn btn-sm btn-link" href="/assistant" data-i18n-title="as.fullT" title="Tam sayfada aç"><i class="bi bi-arrows-angle-expand"></i></a>
     <button type="button" class="btn-close ms-2" data-bs-dismiss="offcanvas"></button>
   </div>
   <div class="offcanvas-body" id="askBody"></div>
-  <form class="as-form" id="askForm">
-    <textarea id="askQ" class="form-control" rows="2" maxlength="500" data-i18n-ph="as.ph" placeholder="Sorunuzu yazın…"></textarea>
-    <button class="btn btn-primary" id="askSend" data-i18n-title="as.btn" title="Sor"><i class="bi bi-arrow-up"></i></button>
-  </form>
+  {% include "_ask_form.html" %}
 </div>
 {% endif %}
 <script src="/static/vendor/bootstrap/bootstrap.bundle.min.js"></script>

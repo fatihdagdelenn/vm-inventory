@@ -548,7 +548,13 @@ Nasıl çalışır: PKCE'li authorization code akışı; `state` ve `nonce` kıs
 
 Envanteri kendi cümlenizle sorun: *"16 GB üstü çalışan windows makineler"*, *"en çok RAM kullanan host'lar"*, *"geçen hafta kim makine sildi"*. **Yönetim → Asistan** açılınca sol menüde **Asistan** sayfası, her sayfada da **Sor** düğmesi (Ctrl+K) görünür.
 
-Model tek bir iş yapar: soruyu filtrelere çevirir. Aramayı uygulama çalıştırır, yani sayılar ve adlar her zaman envanterin kendisinindir. Modele yalnız soru metni (ve önceki iki sorunun filtreleri) gider. Dış bir API'de bu sorular ağınızdan çıkar; ayar sayfası bunu yazar.
+<img src="docs/screenshots/assistant.png" alt="Asistan" width="900">
+
+**Neleri yanıtlar:** sanal makineler, host'lar, cluster'lar, datastore'lar, ağlar, snapshot'lar, yedekler ve yedeği olmayan makineler, değişiklikler ve kimin yaptığı, zafiyetler, fiziksel cihazlar, platformlar ve senkronlar, boşta duran makineler, kapasite tahmini, genel özet, audit log (admin) ve uygulamada bir işin nasıl yapıldığı.
+
+**Cevapla çalışmak:** anladığı koşullar etiket olarak görünür; birini kaldırınca cevap hemen değişir. Tabloyu sıralayın, bir çubuğa tıklayıp kayıtlarını açın, listeyi Excel olarak indirin ya da kendi sayfasında açın. Bir adın başını yazıp Tab ile tamamlayın. Sohbetler hesabınızda saklanır (son 40, yalnız soru ve koşullar) ve her zaman güncel veriyi gösterir. Asistan yalnız okur, hiçbir şeyi değiştirmez.
+
+Model tek bir iş yapar: soruyu filtrelere çevirir. Aramayı uygulama çalıştırır, yani sayılar ve adlar her zaman envanterin kendisinindir. Modele yalnız soru, içindeki hangi sözcüklerin ad olduğu ve önceki iki turun soruları ile filtreleri gider; sizin yazmadığınız adların yerine takma ad konur. Dış bir API'de bu sorular ağınızdan çıkar; ayar sayfası bunu yazar.
 
 **OpenAI uyumlu her sunucu olur.** Adresi (genelde `/v1` ile biter), gerekiyorsa anahtarı ve model adını girin.
 
@@ -574,6 +580,7 @@ docker compose logs -f llm        # "listening" = hazır
 
 - Örnek Qwen3 4B'dir (dosya yaklaşık 2,5 GB, 4 GB RAM ayırın). Türkçe seçenek, TÜBİTAK Bilge 9B'nin topluluk tarafından hazırlanmış instruct sürümüdür (yaklaşık 5,6 GB, 8 GB RAM ayırın; lisansını okuyun): `https://huggingface.co/tekneenes/RaceOfTech-Bilge-9B-Instruct-v2.2-GGUF/resolve/main/RaceOfTech-Bilge-9B-Instruct-v2.2-Q4_K_M.gguf`
 - Sonra **Yönetim → Asistan → Kaydet ve test et**, puan için **Modeli sına**.
+- Yeniden başlatmadan sonraki ilk soru CPU'da daha uzun sürer: model önce yönergesini okur, sonrakiler bunu yeniden kullanır.
 - Model değiştirmek: dosyayı değiştirin, `docker compose restart llm`.
 - Yeni bir model biçimi daha yeni sunucu isteyebilir: `docker compose pull llm && docker compose up -d`.
 - **Kapalı ağ:** GGUF dosyasını `models/` klasörüne kopyalayın, imajı `docker save` / `docker load` ile taşıyın.

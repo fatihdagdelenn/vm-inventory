@@ -1,12 +1,14 @@
 """Assistant (phase 181): questions for every signed-in user, settings for admins."""
-from fastapi import APIRouter, Body, Depends, HTTPException, Request
+from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 
 from ..core.audit import log_audit
 from ..core.security import get_current_user, require_role, validate_csrf
 from ..database import get_db
 from ..models import User
+from ..services import assistant_answer as answer
 from ..services import assistant_llm as llm
+from ..services import assistant_plan as plans
 from ..services import assistant_service as svc
 
 router = APIRouter(prefix="/api/assistant", tags=["assistant"])
@@ -27,7 +29,7 @@ def ask(request: Request, payload: dict = Body(...), db: Session = Depends(get_d
         raise HTTPException(400, f"Soru en fazla {svc.MAX_QUESTION} karakter olabilir")
     hist = payload.get("history")
     try:
-        return {"id": svc.ask(user.id, q, hist if isinstance(hist, list) else [], "en" if payload.get("lang") == "en" else "tr")}
+        return {"id": svc.ask(user.id, q, hist if isinstance(hist, list) else [], "en" if payload.get("lang") == "en" else "tr", user.role)}
     except svc.Busy:
         raise HTTPException(429, BUSY)
 
@@ -45,6 +47,56 @@ def stop(jid: str, request: Request, user: User = Depends(get_current_user)):
     validate_csrf(request, None)
     svc.stop(jid, user.id)
     return {"ok": True}
+
+
+def _plan(payload):
+    plan = payload.get("plan")
+    if not isinstance(plan, dict):
+        raise HTTPException(400, "Plan eksik")
+    return plan, "en" if payload.get("lang") == "en" else "tr"
+
+
+@router.post("/run")
+def run(request: Request, payload: dict = Body(...), db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """An edited or saved plan, straight from the database: no model involved."""
+    validate_csrf(request, None)
+    if not llm.config(db)["enabled"]:
+        raise HTTPException(409, "Asistan kapalı")
+    plan, lang = _plan(payload)
+    return answer.run(db, plan, lang, str(payload.get("q") or "")[:svc.MAX_QUESTION], user.role)
+
+
+@router.post("/excel")
+def excel(request: Request, payload: dict = Body(...), db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    validate_csrf(request, None)
+    if not llm.config(db)["enabled"]:
+        raise HTTPException(409, "Asistan kapalı")
+    plan, lang = _plan(payload)
+    plan = answer.clean(plan)
+    if plan["target"] not in answer.SOURCES and plan["target"] != "vulnerabilities" or (plan["target"] == "audit" and user.role != "admin"):
+        raise HTTPException(400, "Bu cevap dışa aktarılamaz")
+    body = answer.excel(db, plan, lang, user.role)
+    log_audit(db, user, "export", target="assistant", detail=plan["target"], request=request)
+    db.commit()
+    return Response(body, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="{plan["target"]}.xlsx"'})
+
+
+@router.get("/names")
+def names(q: str = "", db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Completion while typing: names of the inventory that contain the word."""
+    q = q.strip().lower()[:60]
+    if len(q) < 2:
+        return {"items": []}
+    known = plans.names(db)[0]
+    hits = sorted((k for k in known if q in k), key=lambda k: (not k.startswith(q), len(k), k))[:7]
+    return {"items": [{"name": known[k][0][1] if known[k][0][1].lower() == k else k, "kind": known[k][0][0]} for k in hits]}
+
+
+@router.post("/warm")
+def warm(request: Request, user: User = Depends(get_current_user)):
+    validate_csrf(request, None)
+    return {"started": svc.warm(user.id)}
 
 
 # ---------- admin ----------
