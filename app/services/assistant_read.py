@@ -266,6 +266,16 @@ class _Reader:
                 vals.append("=" + m.group("v"))
                 self.eat(m)
             self.r.add("ip", "is", ",".join(dict.fromkeys(vals)))
+        m = self.find(r"(?:\bip[\w']*(?:\s+adres\w*)?\s+)?(?<![\w.])(?P<v>\d{1,3}\.\d{1,3})\.?\s*(?:ile|la|le)\s+basla\w*")
+        if m:
+            self.r.add("ip", "is", m.group("v") + ".*")
+            self.eat(m)
+        OCT = r"\.?(?P<v>\d{1,3}(?:\.\d{1,3}){0,2})"
+        m = self.find(r"\bip[\w']*(?:\s+adres\w*)?\s+(?:sonu\s+)?" + OCT + r"\s*(?:ile\s+)?(?:bit|sonlan)\w*") or self.find(r"(?<![\w.])" + OCT + r"\s*(?:ile\s+)?(?:bit|sonlan)\w*\s+(?:olan\s+)?ip[\w']*(?:\s+adres\w*)?") \
+            or self.find(r"\bsonu\s+" + OCT + r"\s+olan\s+ip[\w']*") or self.find(r"\bips?\w*\s+ending\s+(?:with|in)\s+" + OCT)
+        if m:
+            self.r.add("ip", "is", "*." + m.group("v"))
+            self.eat(m)
         m = self.find(r"(?:\bmac\w*(?:\s+adres\w*)?\s+)?\b(?P<v>[0-9a-f]{2}(?::[0-9a-f]{2}){2,5})\b(?:\s+olan)?")
         if m:
             self.r.add("mac", "is", m.group("v"))
@@ -594,6 +604,11 @@ class _Reader:
     def numbers(self):
         r = self.r
         U = r"(?:\s*(gb|gib|gigabyte|gig|tb|terabyte|tib|mb|g(?=\b)|t(?=\b)))?"
+        # "26.212 hangi clusterda": part of an address (OS versions are already taken, sizes have a unit)
+        m = self.find(r"(?<![\w.%])\.?(?P<v>\d{1,3}\.\d{2,3})(?![\w.]*\d)(?!\s*(?:gb|tb|mb|%|v?cpu|gun|saat|ay\b|yil))(?:'?(?:nin|nun|in|un|de|da|deki|daki|li|lu)\b)?")
+        if m and all(int(x) < 256 for x in m.group("v").split(".")) and not any(f["field"] == "ip" for f in r.filters) and not re.search(r"(?:en az|en fazla|over|under|above|below|than|[<>]=?|surum\w*|versiyon\w*|version|puan\w*|skor\w*|cvss)\s*$", self.s[:m.start()]):
+            r.add("ip", "is", m.group("v"))
+            self.eat(m)
         ab = r"(?:'?(?:tan|ten|dan|den|in|un|nin|nun|lik|luk|si|i|u)\b)?"
         GT = r"(?:ustu\w*|uzeri\w*|fazla\w*|buyuk\w*|yuksek\w*|cok\b|asan\w*|asmis\w*|gecen\w*|gecmis\w*|yukari\w*)"
         LT = r"(?:alti\w*|az(?:\b|i\b)|kucuk\w*|dusuk\w*|asagi\w*)"
@@ -975,6 +990,10 @@ class _Reader:
             m = self.find(r"\b(?:" + USE + ")")
             if m:
                 r.sort, r.desc = "disk_usage" if target == "datastores" else "cpu_usage" if self.find(r"\b(?:cpu|islemci)") else "ram_usage", True
+        if target in ("vms", "") and any(f["field"] == "vm_count" and f["op"] == "is" for f in r.filters):       # "5 makine göster"
+            r.limit = r.limit or int(float(next(f["value"] for f in r.filters if f["field"] == "vm_count"))) or 1
+            r.filters = [f for f in r.filters if f["field"] != "vm_count"]
+            target, r.explicit = "vms", True
         # superlative without a quantity
         if self.adj:
             adj, less = self.adj

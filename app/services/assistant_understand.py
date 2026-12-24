@@ -129,6 +129,12 @@ def resolve(fd, plan, words, explicit, others, typo=False, notes=None, L=None):
     left, i = [], 0
     while i < len(words):
         w, hit, n = words[i], None, 1
+        if w.isdigit() and 1 < len(w) < 4 and plan["target"] in ("vms",) + PLACES and not plan["filters"]:
+            f = {"field": "ip", "op": "is", "value": "*." + w}                    # "212 hangi clusterda"
+            if _has(fd, "vms", f) or _has(fd, "hosts", f):
+                plan = _named(plan, "ip", "is", f["value"])
+                i += 1
+                continue
         if fold(w) in ("en", "cok", "not", "no", "degil", "haric", "olmayan", "except", "fazla") or fold(w).replace("\x02", "").strip() == "" or (w.isdigit() and plan["target"] != "networks"):
             left.append(w)
             i += 1
@@ -297,6 +303,8 @@ def subject(fd, plan):
     new = next((t for t, k in (("hosts", {"host"}), ("datastores", {"datastore"}), ("networks", {"network", "vlan"}), ("clusters", {"cluster"})) if fields <= k), "vms")
     if new == target:
         return plan
+    if new == "networks" and not any(r.get(AS_FIELD[target]) for r in fd.records("networks") if all(answer._match(r, {**f, "field": "name" if f["field"] == "network" else f["field"]}) for f in bad)):
+        new = "vms"                                     # the platform does not tell; its machines do
     own = AS_FIELD.get(new)
     fs = [{**f, "field": "name"} if f["field"] == own else f for f in plan["filters"]]
     return {**plan, "target": new, "filters": fs, "sort": "" if plan["sort"] else "", "group_by": AS_FIELD[target] if new == "vms" and not plan["group_by"] else plan["group_by"]}
@@ -357,6 +365,10 @@ def first(db, question, history, L, role="viewer"):
     u.plan, u.open, u.sure = plan, r.unread, bool(anything) and not r.unread
     if not anything and not r.unread:
         u.plan, u.sure = ap.clean({"target": "none"}), True                  # "merhaba"
+    # An address, a number or the thing asked for in "X hangi cluster'da" is only known here: the model
+    # would think for a minute and could not add anything.
+    place = r.explicit and len(r.unread) == 1 and re.search(r"hangi|nere(?:de|si)|kimin|kime|which|where|whose", fold(question))
+    u.ask_model = not (r.unread and (place or all(re.search(r"\d", w) for w in r.unread)))
     return u
 
 

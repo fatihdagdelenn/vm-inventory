@@ -19,6 +19,7 @@ from .assistant_llm import LlmError, complete, config, extract_json
 logger = logging.getLogger("assistant")
 
 MAX_RUNNING, KEEP_SECONDS, MAX_QUESTION = 6, 900, 500
+SHORT_WAIT = 25
 _jobs, _lock = {}, threading.Lock()
 
 
@@ -113,6 +114,9 @@ def _answer(db, u, question, lang, role, model=None):
         v = nf["value"].strip("=*")
         out["text"] = L(f"Adında “{v}” geçen makine yok.", f"No machine has “{v}” in its name.")
         out["next"] = [{"label": L(f"Adında “{p}” geçenler ({k})", f"Names with “{p}” ({k})"), "plan": ap.clean({"target": "vms", "filters": [{"field": "name", "op": "is", "value": p}]})} for p, k in und.close_names(u.fd, v)]
+    if not out["total"] and nf.get("field") == "ip" and nf["op"] == "is" and not nf["value"].startswith("="):
+        v = nf["value"].strip("*")
+        out["text"], out["next"] = L(f"Envanterde “{v}” geçen bir IP adresi yok; makinelere, host'lara ve fiziksel cihazlara bakıldı.", f"No IP address contains “{v}”; looked at machines, hosts and physical devices."), []
     gone = [f for f in und._identity(plan) if f["field"] in ("ip", "mac")]
     if gone and not out["total"] and len(plan["filters"]) == 1:
         v = gone[0]["value"].lstrip("=")
@@ -140,7 +144,7 @@ def ask(user_id: int, question: str, history, lang: str, role: str = "viewer"):
     db = SessionLocal()
     try:
         u = und.first(db, question, history, _lang(lang), role)
-        if u.sure:
+        if u.sure or not u.ask_model:
             return _answer(db, u, question, lang, role), None
     finally:
         db.close()
@@ -151,6 +155,8 @@ def ask(user_id: int, question: str, history, lang: str, role: str = "viewer"):
         db.commit()                                 # no open transaction while the model thinks
         try:
             msgs, hidden = messages(question, history, u.ents)
+            if u.r.explicit or u.plan["filters"]:   # there is an answer without the model: do not wait long for it
+                cfg = {**cfg, "timeout": min(cfg["timeout"], SHORT_WAIT)}
             r = complete(cfg, msgs, ap.PLAN_SCHEMA)
             plan = _unhide(ap.clean(extract_json(r["text"])), hidden)
         except LlmError as exc:

@@ -99,6 +99,11 @@ def _match(rec, f):
     text = str(v or "").lower()
     if f["field"] == "os" and "=" not in val:
         return any(_os(p.strip().lower(), text) for p in val.split(",") if p.strip()) != (op == "not")
+    if f["field"] in ("ip", "ilo_ip") and "=" not in val and "*" not in val:       # whole numbers: "26.21" is not in "26.212"
+        return any(re.search(r"(?<!\d)" + re.escape(p.strip()) + (r"(?!\d)" if p.strip()[-1:].isdigit() else ""), text) for p in val.split(",") if p.strip()) != (op == "not")
+    if "*" in val and f["field"] == "ip":
+        ips = [x.strip() for x in text.split(",")]
+        return any(x.endswith(p.strip().lstrip("*")) if p.strip().startswith("*") else x.startswith(p.strip().rstrip("*")) for x in ips for p in val.split(",") if p.strip("* ")) != (op == "not")
     if "*" in val:
         hit = any(text.startswith(p.rstrip("*")) if p.endswith("*") else text.endswith(p.lstrip("*")) if p.startswith("*") else p in text
                   for p in (p.strip().lower() for p in val.split(",")) if p.strip("*"))
@@ -150,6 +155,10 @@ def select(db, plan, L, role="viewer", cache=None):
                 if f["op"] == "not":
                     continue
                 f = {**f, "value": ",".join(re.split(r"\s*\d", p)[0].strip() or p.strip() for p in f["value"].split(","))}
+            if f["field"] == "ip" and "=" not in f["value"] and "*" not in f["value"]:
+                narrow.append(f)
+                if f["op"] == "not":
+                    continue
             if "*" in f["value"]:
                 narrow.append(f)
                 if f["op"] == "not":

@@ -156,6 +156,13 @@ a = ask("web hangi clusterda")
 assert "Merkez (1)" in a["text"] and "Yedek (1)" in a["text"] and got(a) == ["web-01", "web-02"], a["text"]
 assert ask("web-01 proxmoxta mı")["text"].startswith("Hayır.") and ask("web-01 ubuntu mu")["text"].startswith("Evet.") and ask("web-01 Yedek clusterında mı")["text"].startswith("Hayır.")
 assert ask("10.0.0.5 ve 10.0.0.50 hangi makineler")["total"] == 3
+# part of an address
+for q in ("0.50 hangi clusterda", ".0.50 hangi clusterda", "0.0.50 hangi clusterda", "50 hangi clusterda", "ip'si 50 ile biten makine", "50 ile biten ipler", "0.50 kimin"):
+    assert ask(q)["text"].startswith("ip-50"), (q, ask(q)["text"])
+assert ask("1.10 hangi platformda")["total"] == 0 and ask("10.0.0 bloğu hangi clusterda")["total"] == 3
+assert ask("ubuntu 24.04 makineler")["total"] == 6 and ask("diski 49.90 gb üstü makineler")["total"] == 8                       # versions and sizes stay what they are
+assert ask("zorglub hangi clusterda")["total"] == 0 and ask("77.77 hangi platformda")["total"] == 0                              # the model cannot know these
+assert ask("5 makine göster")["plan"]["limit"] == 5 and ask("5 makine göster")["total"] == 8
 # a name is no typo; what starts alike is offered
 a = ask("exchange adı geçen makineleri getir")
 assert a["target"] == "vms" and a["total"] == 0 and a["text"] == "Adında “exchange” geçen makine yok."

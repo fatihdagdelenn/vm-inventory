@@ -30,6 +30,14 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 Phases after v1.9.0 (phase 173 →; internal v1.9.1 →).
 
+### ⏱️ Part of an address, no pointless waiting (phase 189)
+- "26.212 hangi clusterda", "212 hangi clusterda", "ip'si 212 ile biten makineler":
+  part of an IP address is enough; whole numbers are compared (26.21 is not 26.212).
+- An unknown number or name is not sent to the model, which cannot know it; the
+  answer comes at once.
+- When the question is understood for the most part, the model gets at most
+  25 seconds; then the answer uses what was read and says so.
+
 ### 🔎 What is asked, about what (phase 188)
 - "10.0.0.5 hangi cluster'da" listed every cluster. The assistant now separates
   the subject from the asked property: an address, a MAC, a host, a datastore, a
