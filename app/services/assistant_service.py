@@ -13,6 +13,7 @@ import uuid
 from ..database import SessionLocal
 from . import assistant_answer as answer
 from . import assistant_plan as ap
+from . import assistant_understand as und
 from .assistant_llm import LlmError, complete, config, extract_json
 
 logger = logging.getLogger("assistant")
@@ -56,13 +57,17 @@ def messages(question: str, history=None, ents=()):
 SAFE_FIELDS = {"status", "type", "env", "agent", "support", "vuln", "kev", "cve", "severity", "change", "shared", "protected", "n1", "os", "kind"}
 
 
-def plan_for(cfg: dict, question: str, history=None, ents=()):
-    msgs, hidden = messages(question, history, ents)
-    r = complete(cfg, msgs, ap.PLAN_SCHEMA)
-    plan = ap.clean(extract_json(r["text"]))
+def _unhide(plan, hidden):
     for f in plan["filters"]:
         f["value"] = ",".join(hidden.get(p.strip(), p) for p in f["value"].split(",")) if hidden else f["value"]
     plan["filters"] = [f for f in plan["filters"] if f["value"] or f["op"] in ("empty", "filled")]
+    return plan
+
+
+def plan_for(cfg: dict, question: str, history=None, ents=()):
+    msgs, hidden = messages(question, history, ents)
+    r = complete(cfg, msgs, ap.PLAN_SCHEMA)
+    plan = _unhide(ap.clean(extract_json(r["text"])), hidden)
     return ap.apply_names(ap.repair(plan, question), list(ents), question), r
 
 
@@ -94,16 +99,56 @@ def _start(kind: str, user_id: int, work) -> str:
     return jid
 
 
-def ask(user_id: int, question: str, history, lang: str, role: str = "viewer") -> str:
+def _answer(db, u, question, lang, role, model=None):
+    L = _lang(lang)
+    plan, _left = und.finish(u, question, L, model)
+    out = answer.run(db, plan, lang, question, role, u.ents)
+    if plan["target"] == "none" and u.sure:                 # "merhaba", "yardım"
+        out["text"] = L("Envanterle ilgili ne isterseniz sorabilirsiniz.", "Ask anything about the inventory.")
+    if u.lost:
+        words = ", ".join(f"“{w}”" for w in u.lost)
+        n = out["total"]
+        return {**out, "total": 0, "table": None, "facts": [], "url": "", "text": L(f"Envanterde {words} ile eşleşen bir şey bulamadım.", f"Nothing in the inventory matches {words}."),
+                "next": [{"label": L(f"Hepsini göster ({n})", f"Show all ({n})"), "plan": out["plan"]}] if n else []}
+    out["notes"] = u.notes + [n for n in out["notes"] if n not in u.notes]
+    if out["target"] == "vms" and out["total"]:
+        out["next"] = (und.alternatives(u, out["plan"], L) + (out.get("next") or []))[:5]
+    return out
+
+
+def _lang(lang):
+    return (lambda tr, en: en) if lang == "en" else (lambda tr, en: tr)
+
+
+def ask(user_id: int, question: str, history, lang: str, role: str = "viewer"):
+    """-> (answer, None) when the question is understood without the model, else (None, job id)."""
+    db = SessionLocal()
+    try:
+        u = und.first(db, question, history, _lang(lang), role)
+        if u.sure:
+            return _answer(db, u, question, lang, role), None
+    finally:
+        db.close()
+
     def work(db, job):
-        cfg, ents = config(db), ap.ground(db, question)
+        cfg = config(db)
+        u = und.first(db, question, history, _lang(lang), role)
         db.commit()                                 # no open transaction while the model thinks
-        plan, r = plan_for(cfg, question, history, ents)
+        try:
+            msgs, hidden = messages(question, history, u.ents)
+            r = complete(cfg, msgs, ap.PLAN_SCHEMA)
+            plan = _unhide(ap.clean(extract_json(r["text"])), hidden)
+        except LlmError as exc:
+            if not (u.plan["filters"] or u.r.explicit):
+                raise
+            logger.warning("Assistant: model failed (%s), answered from the question alone", type(exc).__name__)
+            u.notes.append(_lang(lang)("Model yanıt vermedi; cevap sorudan doğrudan okunan koşullarla hazırlandı.", "The model did not answer; this uses only what could be read from the question directly."))
+            return _answer(db, u, question, lang, role)
         if job["stop"]:
             return {}
         logger.info("Assistant: target=%s, model %.1f s, %s+%s tokens", plan["target"], r["seconds"], r["tokens_in"], r["tokens_out"])
-        return {**answer.run(db, plan, lang, question, role, ents), "model_seconds": r["seconds"]}
-    return _start("ask", user_id, work)
+        return {**_answer(db, u, question, lang, role, ap.repair(plan, question)), "model_seconds": r["seconds"]}
+    return None, _start("ask", user_id, work)
 
 
 def check(user_id: int, limit: int = None) -> str:

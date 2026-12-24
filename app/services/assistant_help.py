@@ -18,7 +18,7 @@ TOPICS = [
       "Platforms → add a platform: type Proxmox VE, port 8006, authentication API token.", "For \"who did it\" and backups the role also needs Sys.Syslog and Datastore.Audit."]),
     (r"platform.*(ekle|add)|(ekle|add).*platform", "/platforms", "Platform eklemek", ["Platformlar → Platform Ekle. Bağlantıyı Test Et ile deneyip kaydedin.", "Platform yönetimi yönetici yetkisi ister."],
      "Adding a platform", ["Platforms → add a platform. Test the connection, then save.", "Managing platforms needs the admin role."]),
-    (r"kullanıcı.*(ekle|oluştur|aç|sil|yetki)|yetki.*(ver|değiş)|(add|create|delete).*user|parola|şifre|password|rol(ü|ler|leri)?\b|roles?\b", "/settings", "Kullanıcılar ve roller",
+    (r"kim(ler)?\b.*[ae]bilir|who can|kullanıcı.*(ekle|oluştur|aç|sil|yetki)|yetki.*(ver|değiş)|(add|create|delete).*user|parola|şifre|password|rol(ü|ler|leri)?\b|roles?\b", "/settings", "Kullanıcılar ve roller",
      ["Yönetim → Kullanıcılar: kullanıcı ekleme, parola ve rol değiştirme (yönetici).", "Görüntüleyici her ekranı görür. Operatör ayrıca not, sahip, etiket, elle IP ve fiziksel cihazları düzenler, senkron başlatır. Admin her şeyi yönetir."],
      "Users and roles", ["Administration → Users: add users, change passwords and roles (admin).", "Viewers see every page. Operators also edit notes, owner, tags, manual IP and physical devices, and start syncs. Admins manage everything."]),
     (r"sso|keycloak|openid|oidc|tek oturum|single sign|azure ad|entra", "/settings#tabSso", "Tek oturum açma", ["Yönetim → Tek Oturum Açma: OpenID Connect sağlayıcısının adresi, istemci kimliği ve grup → rol eşlemesi.",

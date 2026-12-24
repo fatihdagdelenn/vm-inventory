@@ -15,6 +15,7 @@ import time
 
 from ..core.search import EMPTY_WORDS
 from ..models import Datastore, Host, Network, PhysicalDevice, Platform, Tag, VirtualMachine
+from .assistant_read import known_word
 
 TARGETS = ("vms", "hosts", "clusters", "datastores", "networks", "snapshots", "backups", "missing_backup", "changes", "vulnerabilities", "physical",
            "platforms", "idle", "capacity", "summary", "audit", "help", "none")
@@ -25,7 +26,7 @@ FIELDS = ("name", "ip", "mac", "dns", "os", "kernel", "arch", "cluster", "host",
           "cpu_model", "error")
 OPS = ("is", "not", "gt", "gte", "lt", "lte", "empty", "filled")
 GROUPS = ("", "cluster", "host", "platform", "type", "os", "status", "owner", "env", "datastore", "vlan", "network", "pool", "folder", "tag", "agent", "support",
-          "kernel", "change", "user", "brand", "model", "location", "kind", "storage", "severity", "cve")
+          "kernel", "change", "user", "brand", "model", "location", "kind", "storage", "severity", "cve", "name", "ip")
 NUMERIC = {"open_cves", "cpu", "ram", "disk", "cpu_usage", "ram_usage", "disk_usage", "ram_free", "disk_free", "uptime", "age", "vm_count", "host_count",
            "vcpu_ratio", "score"}
 SORTS = ("", "name", "date") + tuple(sorted(NUMERIC))
@@ -136,6 +137,9 @@ def clean(plan: dict) -> dict:
            "sort": _enum(plan.get("sort"), SORTS), "desc": plan.get("desc") is True or str(plan.get("desc")).lower() == "true", "days": _int(plan.get("days"), 3650)}
     if plan.get("limit"):
         out["limit"] = max(1, _int(plan["limit"], MAX_LIMIT))
+    m = re.fullmatch(r"(sum|avg):(\w+)", str(plan.get("calc") or ""))
+    if m and m.group(2) in NUMERIC:
+        out["calc"] = m.group()
     raw = plan.get("filters")
     for f in (raw if isinstance(raw, list) else [])[:12]:
         if not isinstance(f, dict):
@@ -230,7 +234,7 @@ def ground(db, question: str) -> list:
     def take(text, a, b, key, typo=False):
         options = known[key]
         kind, real = next((o for o in options if beside(o[0], a, b)), options[0])
-        if key in PLAIN and not beside(kind, a, b):
+        if (key in PLAIN or known_word(key)) and not beside(kind, a, b):
             return False
         if kind in ("tag", "owner", "network", "pool") and len(key) < 4 and not beside(kind, a, b):
             return False

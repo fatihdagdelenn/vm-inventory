@@ -30,6 +30,28 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 Phases after v1.9.0 (phase 173 →; internal v1.9.1 →).
 
+### 🗣️ The assistant reads the question itself (phase 186)
+- "test adındaki makineleri getir" was answered as *environment = test* and
+  "adında teste benzer isim geçen" as *name is not empty*: the small model's guess
+  was taken as it was. Now the application reads the question word by word first:
+  names (contains / starts / ends with), numbers and units, ranges, percentages,
+  states, OS versions, owners, tags, networks, dates, "without …", "except …",
+  "same host as …", totals, averages, top N, grouping, who did what; Turkish with
+  or without Turkish letters, English, common typos.
+- **Most questions no longer need the model** and are answered at once. The model
+  is asked only when words stay open, and only its conditions that rest on those
+  words count; it cannot change what the question says plainly.
+- Unknown words are looked up in the inventory ("kafka makineleri", "hpe sunucular").
+  A word that belongs to another field is moved there, and the answer says so.
+- **No condition is dropped silently**: a word that could not be used is named, and
+  a question of which nothing was understood no longer returns the whole list.
+- Answers start with the answer: "Yes", the total, the average, the first in the
+  ranking, the share in percent. Asked properties become table columns.
+- New: machines sharing an IP address, machines without snapshots, LXC, CVEs by
+  score, critical CVEs per machine, "centos 7" also finds "CentOS Linux 7".
+- If the model does not answer, what was read from the question is still used.
+- `tests/assistant_questions.txt`: 428 real-life questions, checked on every run.
+
 ### 🧭 Assistant that knows the whole inventory, new chat page (phase 185)
 - **Every subject of the application** can be asked: VMs, hosts, clusters,
   datastores, networks, snapshots, backups, VMs without a backup, changes,

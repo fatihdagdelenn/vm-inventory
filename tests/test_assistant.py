@@ -293,6 +293,12 @@ print("[6] every subject ok")
 Fake.answer = json.dumps({"target": "vms", "filters": F(("os", "is", "ubuntu")), "group_by": "", "sort": "", "desc": False, "days": 0})
 
 
+def ask_job(*a):
+    done, jid = svc.ask(*a)
+    assert done is None, "answered without the model"
+    return jid
+
+
 def wait(j, user=1):
     for _ in range(100):
         s = svc.job_view(j, user)
@@ -303,9 +309,9 @@ def wait(j, user=1):
 
 
 Fake.delay = .4
-j = svc.ask(1, "ubuntu makineler", [{"q": "önceki", "typed": True, "plan": {"target": "vms", "filters": F(("cluster", "is", "=pve-gizli"), ("os", "is", "ubuntu"))}, "rows": ["gizli veri"]}], "tr")
+j = ask_job(1, "ubuntu zorglub makineler", [{"q": "önceki", "typed": True, "plan": {"target": "vms", "filters": F(("cluster", "is", "=pve-gizli"), ("os", "is", "ubuntu"))}, "rows": ["gizli veri"]}], "tr")
 try:
-    svc.ask(1, "ikinci", [], "tr")
+    svc.ask(1, "ikinci zorglub", [], "tr")
     raise SystemExit("two questions at once")
 except svc.Busy:
     pass
@@ -313,17 +319,17 @@ assert svc.job_view(j, 2) is None
 s = wait(j)
 assert s["state"] == "done" and s["result"]["total"] == 1 and s["result"]["plan"]["target"] == "vms", s
 sent = json.dumps(Fake.seen[-1][2], ensure_ascii=False)
-assert "ubuntu makineler" in sent and "önceki" in sent
+assert "ubuntu zorglub makineler" in sent and "önceki" in sent
 assert not any(x in sent for x in ("gizli veri", "lnx-1", "node1", "esx01", "pve-a", "pve-gizli")) and re.search(r'value\W+N1\b', sent)              # no inventory data leaves
 Fake.delay = 0
 # a stand-in for a clicked name comes back as the real one
 Fake.answer = json.dumps({"target": "vms", "filters": F(("cluster", "is", "N1")), "group_by": "", "sort": "", "desc": False, "days": 0})
-s = wait(svc.ask(1, "bunların kaçı kapalı", [{"q": "Lab", "typed": False, "plan": {"target": "vms", "filters": F(("cluster", "is", "=Lab"))}}], "tr"))
+s = wait(ask_job(1, "bunların zorglub olanları", [{"q": "Lab", "typed": False, "plan": {"target": "vms", "filters": F(("cluster", "is", "=Lab"))}}], "tr"))
 assert s["result"]["plan"]["filters"] == F(("cluster", "is", "=Lab")) and "Lab" not in json.dumps(Fake.seen[-1][2]["messages"][1:]), s
 s = wait(svc.check(1))
 assert s["result"]["total"] == len(ap.CASES) and  len(s["result"]["rows"]) == len(ap.CASES)
 Fake.status = 401
-s = wait(svc.ask(1, "x", [], "tr"))
+s = wait(ask_job(1, "zorglub", [], "tr"))
 assert s["state"] == "error" and "anahtarı" in s["error"]
 Fake.status = 200
 print("[7] jobs ok")

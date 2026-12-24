@@ -11,8 +11,8 @@ from collections import OrderedDict
 from datetime import datetime
 from urllib.parse import urlencode
 
-from ..core.search import NUM_RE, NUMERIC_MAP, STATUS_MAP, SUPPORT_MAP, _field_condition, apply_vm_search
-from ..models import VirtualMachine
+from ..core.search import OS_ALIASES, NUM_RE, NUMERIC_MAP, STATUS_MAP, SUPPORT_MAP, _field_condition, apply_vm_search
+from ..models import VirtualMachine, VmVuln
 from . import assistant_data as data
 from .assistant_data import COLS, SOURCES, Ctx
 from .assistant_help import find as find_help
@@ -79,6 +79,14 @@ def _token(f):
     return None if not val else f'{neg}{key}:"{val}"' if re.search(r"\s", val) else f"{neg}{key}:{val}"
 
 
+def _os(want, text):
+    """"centos 7" fits "CentOS Linux 7 (Core)", "ubuntu 22" fits "Ubuntu 22.04"; "linux" is a family."""
+    if want in OS_ALIASES:
+        return any(a in text for a in OS_ALIASES[want])
+    rx = ".*".join(r"(?<![\d.])" + re.escape(w) + r"(?!\d)" if w[0].isdigit() else re.escape(w) for w in want.split())
+    return re.search(rx, text) is not None
+
+
 def _match(rec, f):
     v, op, val = rec.get(f["field"]), f["op"], f["value"]
     if op in ("empty", "filled"):
@@ -89,6 +97,12 @@ def _match(rec, f):
         x = float(val)
         return {"gt": v > x, "gte": v >= x, "lt": v < x, "lte": v <= x, "is": round(v) == round(x), "not": round(v) != round(x)}[op]
     text = str(v or "").lower()
+    if f["field"] == "os" and "=" not in val:
+        return any(_os(p.strip().lower(), text) for p in val.split(",") if p.strip()) != (op == "not")
+    if "*" in val:
+        hit = any(text.startswith(p.rstrip("*")) if p.endswith("*") else text.endswith(p.lstrip("*")) if p.startswith("*") else p in text
+                  for p in (p.strip().lower() for p in val.split(",")) if p.strip("*"))
+        return hit != (op == "not")
     hit = any((text == p[1:] or p[1:] in [x.strip() for x in text.split(",")]) if p.startswith("=") else p in text
               for p in (p.strip().lower() for p in val.split(",")) if p)
     return hit != (op == "not")
@@ -118,7 +132,24 @@ def select(db, plan, L, role="viewer", cache=None):
     loader, key = SOURCES[target][0], (target, any_cluster, plan["days"])
     q, tokens, rest, narrow = "", [], [], []
     if target == "vms":
+        exact = []
         for f in fs:
+            if f["field"] in ("ram", "disk") and f["op"] == "is":           # 7.9 GB is an "8 GB" machine
+                v = float(f["value"])
+                exact += [{**f, "op": op, "value": f"{x:.1f}"} for op, x in (("gte", v - max(.3, v * .03)), ("lte", v + max(.3, v * .03)))]
+            else:
+                exact.append(f)
+        for f in exact:
+            if f["field"] == "os" and "=" not in f["value"] and re.search(r"\d", f["value"]):
+                narrow.append(f)
+                if f["op"] == "not":
+                    continue
+                f = {**f, "value": ",".join(re.split(r"\s*\d", p)[0].strip() or p.strip() for p in f["value"].split(","))}
+            if "*" in f["value"]:
+                narrow.append(f)
+                if f["op"] == "not":
+                    continue
+                f = {**f, "value": f["value"].replace("*", "")}
             if f["field"] in LISTS and "=" in f["value"]:
                 # one VM can hold several of these ("ds1, ds2"): search wide, then keep the exact ones
                 narrow.append(f)
@@ -148,6 +179,18 @@ def select(db, plan, L, role="viewer", cache=None):
         recs = cache[key] if cache is not None and key in cache else loader(c)
     if cache is not None and not q:
         cache[key] = recs
+    if target == "vms" and any(f["field"] == "severity" for f in rest):
+        for f in [f for f in rest if f["field"] == "severity"]:
+            ids = {i for i, in db.query(VmVuln.vm_id).filter(VmVuln.closed_at.is_(None), VmVuln.severity.in_([p.strip().lower() for p in f["value"].split(",")])).distinct()}
+            recs = [r for r in recs if (r["id"] in ids) != (f["op"] == "not")]
+        rest, sev = [f for f in rest if f["field"] != "severity"], True
+    else:
+        sev = False
+    if target in ("snapshots", "backups", "idle") and recs and "id" in recs[0]:
+        ask = {f["field"] for f in rest} | {plan["group_by"], plan["sort"]} - {""}
+        if any(k in COLS and k not in recs[0] for k in ask):                # a snapshot's machine may be asked for too
+            vm = {v["id"]: v for v in data.vms(Ctx(db, L, True))}
+            recs = [{**vm[r["id"]], **r} for r in recs if r["id"] in vm]
     known = set(recs[0]) if recs else None
     use = []
     for f in rest:
@@ -158,7 +201,7 @@ def select(db, plan, L, role="viewer", cache=None):
     recs = [r for r in recs if all(_match(r, f) for f in use)]
     wide = len(recs)
     recs = [r for r in recs if all(_match(r, f) for f in narrow)]
-    rest = rest or len(recs) != wide                 # the list page would show more: no link
+    rest = rest or sev or len(recs) != wide                 # the list page would show more: no link
     if target == "snapshots" and plan["days"]:
         recs = [r for r in recs if (r["age"] or 0) >= plan["days"]]
     if target == "backups" and plan["days"]:
@@ -177,6 +220,8 @@ def _cond_text(f, L):
     if f["op"] in ("empty", "filled"):
         return label + ": " + (L("boş", "empty") if f["op"] == "empty" else L("dolu", "filled"))
     v = " / ".join(p.strip().lstrip("=") for p in f["value"].split(","))
+    if "*" in v:
+        v = (L("başı ", "starts with ") if v.endswith("*") else L("sonu ", "ends with ")) + v.replace("*", "")
     if f["field"] in NUMERIC:
         v = fmt(float(f["value"]), "num" if kind == "num" else kind, L) if kind != "days" else f"{float(f['value']):g} " + L("gün", "days")
         return f"{label} {({'is': '=', 'not': '≠', 'gt': '>', 'gte': '≥', 'lt': '<', 'lte': '≤'})[f['op']]} {v}"
@@ -188,7 +233,7 @@ def _cond_text(f, L):
 def _chips(plan, L):
     lab = lambda k: COLS[k][0 if L("tr", "en") == "tr" else 1] if k in COLS else k  # noqa: E731
     out = [{"t": "f", "i": i, "label": _cond_text(f, L)} for i, f in enumerate(plan["filters"])]
-    if plan["days"] and plan["target"] in ("changes", "snapshots", "backups", "missing_backup", "audit"):
+    if 0 < plan["days"] < 3650 and plan["target"] in ("changes", "snapshots", "backups", "missing_backup", "audit"):
         d = plan["days"]
         out.append({"t": "d", "label": L(f"{d} günden eski", f"older than {d} days") if plan["target"] == "snapshots" else L(f"son {d} gün", f"last {d} days")})
     if plan["group_by"]:
@@ -227,9 +272,11 @@ def _groups(recs, plan, L):
         return None
     mean, bag = m.endswith("_usage") or m in ("vcpu_ratio", "uptime", "age"), {}
     for r in recs:
-        vals = [x.strip() for x in str(r[src] or "").split(",")] if src in ("datastore", "vlan", "network", "tag") else [str(r[src] or "")]
+        vals = [x.strip() for x in str(r[src] or "").split(",")] if src in ("datastore", "vlan", "network", "tag", "ip") else [str(r[src] or "")]
         for v in set(vals):
             bag.setdefault(v, []).append(r)
+    if g == "ip":                                       # only addresses used more than once
+        bag = {k: rs for k, rs in bag.items() if k and len(rs) > 1}
     out = []
     for k, rs in bag.items():
         val = [r.get(m) for r in rs if r.get(m) is not None] if m else None
@@ -243,13 +290,17 @@ def _groups(recs, plan, L):
     return {"items": out, "kind": lab[2] if lab else "num", "measure": "" if not lab else (L("ortalama ", "average ") if mean else L("toplam ", "total ")) + lab[0 if L("tr", "en") == "tr" else 1]}
 
 
-def _table(target, recs, plan, L, limit):
+def _table(target, recs, plan, L, limit, asked=()):
     base = list(SOURCES[target][4])
     extra = [ALIAS.get(target, {}).get(f["field"], f["field"]) for f in plan["filters"]] + [ALIAS.get(target, {}).get(plan["sort"], plan["sort"])]
     cols = [k for k in base if k in recs[0]]
     for k in dict.fromkeys(extra):
         if k in COLS and k in recs[0] and k not in cols:
             cols.insert(min(len(cols), 3), k)
+    extra += [k for k in asked if k in COLS and k in recs[0]]
+    for k in extra:                                     # "makinelerin sahipleri": the asked property is a column
+        if k in COLS and k in recs[0] and k not in cols:
+            cols.insert(1, k)
     drop = [k for k in ("platform", "kind", "switch", "host", "ip") if k in cols and k not in extra]
     while len(cols) > 8 and drop:
         cols.remove(drop.pop())
@@ -274,7 +325,7 @@ def _table(target, recs, plan, L, limit):
 # ---------- one object ----------
 ASK = [("ram", r"\bram|bellek|memory"), ("cpu", r"\bv?cpu|işlemci|çekirdek say"), ("disk", r"\bdisk"), ("ip", r"\bip\b|\bip[' ]?(?:si|sini|adres)|ipsi"), ("mac", r"\bmac\b"),
        ("dns", r"\bdns"), ("host", r"\bhost|hangi (?:fiziksel|esxi|node)|nerede|which node"), ("cluster", r"cluster"), ("datastore", r"datastore|hangi depo"),
-       ("vlan", r"vlan"), ("network", r"\bağ|network"), ("os", r"işletim sistem|\bos\b|operating"), ("kernel", r"kernel|çekirdek sür"), ("owner", r"sahib|sahip|kime ait|kimin|owner"),
+       ("vlan", r"vlan"), ("network", r"\bağ|network"), ("os", r"işletim sistem|\bos\b|operating"), ("kernel", r"kernel|çekirdek sür"), ("owner", r"sahib|sahip|kime ait|kimin|owner|\bowns"),
        ("uptime", r"uptime|kaç gündür (?:açık|çalış)|ne zaman (?:açıl|başla|reboot|yeniden)|en son ne zaman (?:açıl|kapan)"), ("created", r"ne zaman (?:oluştur|kurul|açılmış)|kim (?:oluştur|kur|aç)|who created|when .*created"),
        ("backup", r"yede[kğ]|backup"), ("snap", r"snapshot"), ("cves", r"cve|zafiyet|açı[kğ](?:lar|ı var)|vulnerab"), ("support", r"destek|support|eol"), ("agent", r"agent|tools"),
        ("notes", r"\bnot(?:u|lar|es)?\b|açıklama"), ("tag", r"etiket|\btag"), ("status", r"açık mı|kapalı mı|çalışıyor mu|durum|is .* (?:running|up)|status"), ("pool", r"pool"), ("folder", r"klasör|folder"),
@@ -334,13 +385,20 @@ def _profile(db, target, r, question, L, out):
     hits = [i for i in items if i["hit"]]
     if hits and len(hits) <= 5:
         out["text"] = f"{r['name']} · " + ", ".join(f"{i['l']}: {fmt(i['v'], i['t'], L)}" for i in hits)
+        up, ql = r.get("status") in ("running", "online", "success"), question.lower()
+        if re.search(r"(?:çalış|calis|açık|acik|ayakta)\w* m[ıiuü]|^is .*(?:running|up|on)\b", ql):
+            out["text"] = L("Evet. " if up else "Hayır. ", "Yes. " if up else "No. ") + out["text"]
+        elif re.search(r"kapal[ıi] m[ıi]|^is .*(?:stopped|off|down)\b", ql):
+            out["text"] = L("Hayır. " if up else "Evet. ", "No. " if up else "Yes. ") + out["text"]
     elif target == "vms":
         out["text"] = f"{r['name']}: {r['cpu'] or '?'} vCPU, {fmt(r['ram'], 'gb', L)} RAM, {fmt(r['disk'], 'gb', L)} disk, {fmt(r['status'], 'state', L)}."
     else:
         out["text"] = r["name"] + ": " + ", ".join(f"{i['l']} {fmt(i['v'], i['t'], L)}" for i in items if i["k"] in ("host_count", "vm_count", "cpu_usage", "ram_usage", "disk_usage", "disk_free", "status"))
+    if target == "vms" and "created" in ask and not (made and made.actor) and re.search(r"\bkim\b|\bwho\b", question.lower()):
+        out["notes"].append(L("Kimin oluşturduğu kayıtlı değil; uygulama bunu yalnız izlemeye başladıktan sonraki işlemler için bilir.", "Who created it is not recorded; that is known only for events since the application started watching."))
     if "log" in ask and out.get("log"):
         out["text"] = r["name"] + " · " + L("son değişiklik: ", "last change: ") + out["log"][0]["text"] + (f" ({out['log'][0]['who']})" if out["log"][0]["who"] else "")
-    if target in ("hosts", "clusters") and re.search(r"düş(er|se)|çök|kapan[ıi]rsa|gider?se|kaybed|fails?\b|goes down|lose", question.lower()):
+    if target in ("hosts", "clusters") and re.search(r"düş(er|se)|çök|kapan[ıi]rsa|kapat[ıi]rsa|bak[ıi]ma|maintenance|gider?se|kaybed|fails?\b|goes down|lose", question.lower()):
         fall = next((n for n in out["notes"] if n.startswith(("Bu host", "If this host"))), None)
         if fall:
             out["text"] = f"{r['name']} · {fall}"
@@ -420,9 +478,16 @@ def _cves(db, plan, L, limit, notes):
     get = lambda k: next((f["value"].lstrip("=") for f in plan["filters"] if f["field"] == k and f["op"] == "is"), "")  # noqa: E731
     sev, kev = get("severity").split(",")[0].lower(), get("kev").lower() in YES
     for f in plan["filters"]:
-        if f["field"] not in ("severity", "kev", "cve", "name") or f["op"] != "is":
+        if f["field"] not in ("severity", "kev", "cve", "name", "score") or (f["op"] != "is" and f["field"] != "score"):
             notes.append(L(f"Uygulanamayan koşul: {_cond_text(f, L)}. CVE listesi yalnız önem, istismar ve CVE numarasına göre süzülür.", f"Not applied: {_cond_text(f, L)}. The CVE list filters by severity, exploited and CVE id only."))
-    items, total = cve_page(db, q=get("cve") or get("name"), kev_only=kev, severity=sev if sev in ("critical", "high", "medium", "low") else "", page=1, per_page=limit)
+    sevs = [s.strip() for s in get("severity").lower().split(",") if s.strip() in ("critical", "high", "medium", "low")]
+    score = next((f for f in plan["filters"] if f["field"] == "score"), None)
+    if len(sevs) > 1 or score:
+        items, _n = cve_page(db, q=get("cve") or get("name"), kev_only=kev, severity="", page=1, per_page=None)
+        items = [i for i in items if (not sevs or i.get("severity") in sevs) and (not score or _match({"score": i.get("score")}, score))]
+        items, total = items[:limit], len(items)
+    else:
+        items, total = cve_page(db, q=get("cve") or get("name"), kev_only=kev, severity=sev if sev in ("critical", "high", "medium", "low") else "", page=1, per_page=limit)
     cols = [("cve", "CVE", "CVE", "text"), ("severity", "Önem", "Severity", "state"), ("score", "Puan", "Score", "num"), ("kev", "İstismar edilen", "Exploited", "yesno"),
             ("vms", "Etkilenen VM", "Affected VMs", "num"), ("fixable", "Düzeltilebilir VM", "Fixable VMs", "num"), ("summary", "Açıklama", "Summary", "text")]
     lang = 1 if L("tr", "en") == "tr" else 2
@@ -511,39 +576,98 @@ def run(db, plan, lang="tr", question="", role="viewer", ents=()):
         notes.append(L("Yedekler yalnız Proxmox / PBS'ten okunur; vCenter makineleri burada yoktur.", "Backups are read from Proxmox / PBS only; vCenter machines are not included."))
     if not total:
         d = plan["days"]
-        out["text"] = {"changes": L(f"Son {d or 7} günde böyle bir kayıt yok.", f"No such record in the last {d or 7} days."), "missing_backup": L("Yedeği eksik çalışan makine yok.", "No running machine lacks a backup."),
+        out["text"] = {"changes": L(f"Son {d or 7} günde böyle bir kayıt yok.", f"No such record in the last {d or 7} days.") if d < 3650 else L("Böyle bir kayıt yok.", "No such record."), "missing_backup": L("Yedeği eksik çalışan makine yok.", "No running machine lacks a backup."),
                        "snapshots": L(f"{d} günden eski snapshot yok.", f"No snapshot is older than {d} days.") if d and not plan["filters"] else L("Snapshot yok.", "No snapshots.")}.get(
                            target, L(f"Bu koşullara uyan {tr} yok.", f"No {en} match."))
         out["next"] = _loosen(db, plan, L, role, cache)
         return out
     if total == 1 and target in ("vms", "hosts", "clusters", "datastores", "platforms", "physical") and not plan["group_by"]:
         _profile(db, target, recs[0], question, L, out)
+        if re.search(r"\bkaç (?:tane )?(?:makine|sunucu|vm|host|cluster|datastore)|how many", question.lower()):
+            out["text"] = L(f"1 {tr}. ", "One. ") + out["text"]
         out["next"] = _next(target, plan, 1, L, True)
         return out
     out["facts"] = _totals(target, recs, L)
+    lead = _lead(target, recs, plan, question, L)
     if target == "vms":
         on = sum(1 for r in recs if r["status"] == "running")
         asked_state = any(f["field"] == "status" for f in plan["filters"])
-        out["text"] = L(f"{total} sanal makine" + ("." if asked_state else f", {on} tanesi çalışıyor."), f"{total} virtual machines" + ("." if asked_state else f", {on} running."))
+        nm = [f for f in plan["filters"] if f["field"] == "name" and f["op"] == "is" and not f["value"].startswith("=")]
+        who = "" if not nm else _name_phrase(nm[0]["value"], "tr") + " "
+        who = who[:1].upper() + who[1:]
+        state_tr, state_en = ("hepsi çalışıyor", "all running") if on == total else ("hiçbiri çalışmıyor", "none running") if not on else (f"{on} tanesi çalışıyor", f"{on} running")
+        en = en if not nm else en + " " + _name_phrase(nm[0]["value"], "en")
+        out["text"] = L(f"{who}{total} {tr}" + ("." if asked_state else f", {state_tr}."), f"{total} {en}" + ("." if asked_state else f", {state_en}."))
+        fam = next((f for f in plan["filters"] if f["field"] == "os" and f["op"] == "is" and "," in f["value"] and "=" not in f["value"]), None)
+        if fam:
+            out["text"] += " " + ", ".join(f"{p.strip().title()}: {sum(_os(p.strip().lower(), r['os'].lower()) for r in recs)}" for p in fam["value"].split(",")) + "."
+        if re.search(r"yüzde kaç|yuzde kac|% ?kaç|what percent", question.lower()) and plan["filters"]:
+            whole = len(select(db, {**plan, "filters": []}, L, role)[0])
+            out["text"] += L(f" {whole} makinenin %{100 * total / whole:.0f}'i." if whole else "", f" {100 * total / whole:.0f}% of {whole} machines." if whole else "")
     elif target == "snapshots":
         m = len({(r["platform"], r["name"]) for r in recs})
         out["text"] = L(f"{m} makinede {total} snapshot var.", f"{total} snapshots on {m} machines.")
     elif target == "changes":
-        out["text"] = L(f"Son {plan['days'] or 7} günde {total} kayıt.", f"{total} records in the last {plan['days'] or 7} days.")
+        out["text"] = L(f"Son {plan['days'] or 7} günde {total} kayıt.", f"{total} records in the last {plan['days'] or 7} days.") if plan["days"] < 3650 else L(f"{total} kayıt.", f"{total} records.")
     elif target == "missing_backup":
         out["text"] = L(f"Son {plan['days'] or 3} günde yedeği alınmamış {total} çalışan makine var.", f"{total} running machines have no backup in the last {plan['days'] or 3} days.")
     else:
         out["text"] = L(f"{total} {tr}.", f"{total} {en}.")
+    out["text"] = (lead + " " if lead else "") + out["text"]
     if plan["group_by"]:
         g = _groups(recs, plan, L)
+        if g and not g["items"]:
+            out.update(total=0, facts=[], text=L("Aynı IP'yi kullanan makine yok.", "No two machines share an IP address."))
+            return out
         if g:
+            if plan["group_by"] == "ip":
+                out["text"] = L(f"{len(g['items'])} IP adresi birden fazla makinede görünüyor.", f"{len(g['items'])} IP addresses appear on more than one machine.")
+            top = next((x for x in g["items"] if x["f"]["value"]), g["items"][0])
+            if (plan["desc"] or not plan["sort"]) and top["value"] and any(x["value"] < top["value"] for x in g["items"]):
+                v = fmt(top["value"], g["kind"], L)
+                out["text"] += L(f" En {'yüksek' if g['kind'] == 'pct' else 'çok'}: {top['key']} ({v}).", f" {'Highest' if g['kind'] == 'pct' else 'Most'}: {top['key']} ({v}).")
             out["groups"] = g
             out["next"] = _next(target, plan, total, L, False)
             return out
         notes.append(L("Bu listede o gruplama yok.", "This list cannot be grouped that way."))
-    out["table"] = _table(target, recs, plan, L, limit)
+    out["table"] = _table(target, recs, plan, L, limit, _asked(question))
     out["next"] = _next(target, plan, total, L, False)
     return out
+
+
+def _name_phrase(v, lang):
+    word = " / ".join(p.strip("*") for p in v.split(","))
+    if lang == "en":
+        return ("starting with" if v.endswith("*") else "ending with" if v.startswith("*") else "with") + f" “{word}”" + ("" if "*" in v else " in the name")
+    return (f"adı “{word}” ile başlayan" if v.endswith("*") else f"adı “{word}” ile biten" if v.startswith("*") else f"adında “{word}” geçen")
+
+
+def _lead(target, recs, plan, question, L):
+    """The sentence that answers "how much in total", "which one is the highest", "is there any"."""
+    q, lang = question.lower(), 0 if L("tr", "en") == "tr" else 1
+    if plan.get("calc"):
+        fn, k = plan["calc"].split(":")
+        vals = [r[k] for r in recs if r.get(k) is not None]
+        if vals and k in COLS:
+            lab, kind = COLS[k][lang], COLS[k][2]
+            lab = L("Boyut", "Size") if k == "disk" and target in ("backups", "snapshots") else lab
+            lab = L("Çekirdek", "Cores") if k == "cpu" and target in ("hosts", "clusters") else lab
+            v = sum(vals) if fn == "sum" else sum(vals) / len(vals)
+            return (L("Toplam ", "Total ") if fn == "sum" else L("Ortalama ", "Average ")) + f"{lab}: {fmt(round(v, 1) if kind != 'num' or fn == 'avg' else int(v), kind, L)}."
+    k = plan["sort"]
+    if k in COLS and not plan["group_by"] and k not in ("name", "date") and len(recs) > 1 and recs[0].get(k) is not None:
+        lab, kind = COLS[k][lang], COLS[k][2]
+        if k == "age":
+            how = L("En eski" if plan["desc"] else "En yeni", "Oldest" if plan["desc"] else "Newest")
+        elif k == "uptime":
+            how = L("En uzun süredir açık" if plan["desc"] else "En son açılan", "Longest running" if plan["desc"] else "Last started")
+        else:
+            many = kind == "num" and k != "vcpu_ratio"
+            how = L(("En çok " if many else "En yüksek ") if plan["desc"] else "En az " if many else "En düşük ", ("Most " if many else "Highest ") if plan["desc"] else "Fewest " if many else "Lowest ") + lab
+        return f"{how}: {recs[0]['name']} ({fmt(recs[0][k], kind, L)})."
+    if re.search(r"var m[ıi]\b|\b(?:is|are) there\b|do we have any", q):
+        return L("Evet.", "Yes.")
+    return ""
 
 
 def _loosen(db, plan, L, role, cache):

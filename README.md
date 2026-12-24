@@ -537,7 +537,7 @@ Ask the inventory in your own words: *"running windows machines above 16 GB"*, *
 
 **Working with an answer:** the conditions it understood are shown as chips; remove one and the answer changes at once. Sort the table, click a bar to open its records, download the list as Excel, open it on its page. Type part of a name and press Tab to complete it. Chats are kept in your account (last 40, question and conditions only) and always show current data. The assistant only reads; it changes nothing.
 
-The model does one thing: it turns the question into filters. The application runs the search, so counts and names are always the inventory's own. Only the question, which words in it are names, and the questions and filters of the previous two turns are sent to the model; names you did not type yourself are replaced by stand-ins. With an external API those questions leave your network; the settings page says so.
+The application reads the question itself and answers most of them at once, without the model. The model is asked only when words stay open, and it only proposes filters for those words. The application runs the search, so counts and names are always the inventory's own; a word that could not be used is named in the answer. When the model is asked, only the question, which words in it are names, and the questions and filters of the previous two turns are sent to the model; names you did not type yourself are replaced by stand-ins. With an external API those questions leave your network; the settings page says so.
 
 **Any OpenAI-compatible server works.** Enter the address (usually ending in `/v1`), a key if it needs one, and the model name.
 

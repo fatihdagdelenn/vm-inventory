@@ -81,6 +81,7 @@ def vms(c, query=None):
     for vid, name in db.query(vm_tags.c.vm_id, Tag.name).join(Tag, Tag.id == vm_tags.c.tag_id):
         tags[vid].append(name)
     hosts = dict(db.query(Host.id, Host.name).all())
+    snaps = {i: str(n) for i, n in db.query(Snapshot.vm_id, func.count(Snapshot.id)).group_by(Snapshot.vm_id) if i}
     rows = q.with_entities(
         V.id, V.vmid, V.name, V.ip_addresses, V.ip_manual, V.mac_addresses, V.dns_servers, V.guest_os, V.support_os, V.kernel, V.arch,
         V.cluster, V.host_id, V.platform_id, V.datastore, V.vlans, V.networks, V.pool, V.folder, V.owner, V.platform_tags, V.environment,
@@ -107,7 +108,7 @@ def vms(c, query=None):
             "ram_usage": min(100.0, _pct(v.ram_usage_mb, v.ram_mb) or 0) if on and v.ram_usage_mb is not None and v.ram_mb else None,
             "disk_usage": _pct(v.disk_used_gb, v.disk_total_gb) if v.disk_used_gb else None,
             "uptime": _days(v.last_boot, c.now) if on else None, "age": _days(v.created_date or v.first_seen, c.now),
-            "date": to_iso(v.created_date or v.first_seen), "_boot": to_iso(v.last_boot) if on else None, "_kind": v.vm_kind or ""})
+            "date": to_iso(v.created_date or v.first_seen), "_boot": to_iso(v.last_boot) if on else None, "kind": {"lxc": "LXC", "qemu": "VM"}.get(v.vm_kind or "", ""), "snapshot": snaps.get(v.id, "")})
     return out
 
 

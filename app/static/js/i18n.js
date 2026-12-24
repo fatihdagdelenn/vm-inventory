@@ -742,7 +742,7 @@ const I18N = {
     'as.e42': 'machines without a backup',
     'as.e43': 'snapshots older than 30 days',
     'as.hello': 'Ask the inventory',
-    'as.intro': 'Write in your own words. The model turns the question into a search; numbers and lists come from the inventory.',
+    'as.intro': 'Write in your own words. Numbers and lists come straight from the inventory.',
     'as.kVm': 'machine',
     'as.kDev': 'physical device',
     'as.kNet': 'network',

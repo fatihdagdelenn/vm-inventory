@@ -29,7 +29,8 @@ def ask(request: Request, payload: dict = Body(...), db: Session = Depends(get_d
         raise HTTPException(400, f"Soru en fazla {svc.MAX_QUESTION} karakter olabilir")
     hist = payload.get("history")
     try:
-        return {"id": svc.ask(user.id, q, hist if isinstance(hist, list) else [], "en" if payload.get("lang") == "en" else "tr", user.role)}
+        done, jid = svc.ask(user.id, q, hist if isinstance(hist, list) else [], "en" if payload.get("lang") == "en" else "tr", user.role)
+        return {"id": jid, "result": done}
     except svc.Busy:
         raise HTTPException(429, BUSY)
 

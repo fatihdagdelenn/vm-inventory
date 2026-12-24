@@ -554,7 +554,7 @@ Envanteri kendi cümlenizle sorun: *"16 GB üstü çalışan windows makineler"*
 
 **Cevapla çalışmak:** anladığı koşullar etiket olarak görünür; birini kaldırınca cevap hemen değişir. Tabloyu sıralayın, bir çubuğa tıklayıp kayıtlarını açın, listeyi Excel olarak indirin ya da kendi sayfasında açın. Bir adın başını yazıp Tab ile tamamlayın. Sohbetler hesabınızda saklanır (son 40, yalnız soru ve koşullar) ve her zaman güncel veriyi gösterir. Asistan yalnız okur, hiçbir şeyi değiştirmez.
 
-Model tek bir iş yapar: soruyu filtrelere çevirir. Aramayı uygulama çalıştırır, yani sayılar ve adlar her zaman envanterin kendisinindir. Modele yalnız soru, içindeki hangi sözcüklerin ad olduğu ve önceki iki turun soruları ile filtreleri gider; sizin yazmadığınız adların yerine takma ad konur. Dış bir API'de bu sorular ağınızdan çıkar; ayar sayfası bunu yazar.
+Soruyu önce uygulama okur ve çoğunu modele hiç sormadan, anında yanıtlar. Modele yalnız açıkta kalan sözcükler olduğunda sorulur ve model yalnız o sözcükler için filtre önerir. Aramayı uygulama çalıştırır, yani sayılar ve adlar her zaman envanterin kendisinindir; kullanılamayan sözcük cevapta yazılır. Modele sorulduğunda yalnız soru, içindeki hangi sözcüklerin ad olduğu ve önceki iki turun soruları ile filtreleri gider; sizin yazmadığınız adların yerine takma ad konur. Dış bir API'de bu sorular ağınızdan çıkar; ayar sayfası bunu yazar.
 
 **OpenAI uyumlu her sunucu olur.** Adresi (genelde `/v1` ile biter), gerekiyorsa anahtarı ve model adını girin.
 

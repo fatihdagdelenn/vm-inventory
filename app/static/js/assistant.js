@@ -88,8 +88,9 @@ const Ask = {
     const mine = Ask.job = { id: null }, x = Ask.add({ q: q, typed: true, wait: true });
     Ask.busy();
     try {
-      mine.id = (await App.api('/api/assistant/ask', { method: 'POST', body: { q: q, history: hist, lang: I18N.lang } })).id;
-      const j = await Ask.wait(mine.id, () => Ask.job !== mine, s => { const c = Ask.node(x) && Ask.node(x).querySelector('.as-sec'); if (c) c.textContent = Math.round(s) + ' ' + t('as.sec', 'sn'); });
+      const r0 = await App.api('/api/assistant/ask', { method: 'POST', body: { q: q, history: hist, lang: I18N.lang } });
+      mine.id = r0.id;
+      const j = r0.result ? { state: 'done', result: r0.result } : await Ask.wait(mine.id, () => Ask.job !== mine, s => { const c = Ask.node(x) && Ask.node(x).querySelector('.as-sec'); if (c) c.textContent = Math.round(s) + ' ' + t('as.sec', 'sn'); });
       if (!j) return;
       if (j.state === 'done') { x.a = j.result; x.plan = j.result.plan; x.sec = j.seconds; } else x.err = j.error;
     } catch (e) { x.err = e.message || t('as.fail', 'Cevap alınamadı'); }
@@ -235,7 +236,7 @@ const Ask = {
     const b = Ask.$('askBody'), ts = Ask.chat.turns;
     b.classList.toggle('as-home', !ts.length);
     if (ts.length) { b.innerHTML = ts.map(Ask.turnHtml).join(''); Ask.toEnd(); return; }
-    b.innerHTML = '<div class="as-hello"><h2>' + t('as.hello', 'Envantere sorun') + '</h2><p>' + t('as.intro', 'Kendi cümlenizle yazın. Model soruyu aramaya çevirir, sayılar ve listeler envanterden gelir.') + '</p></div><div id="askSum"></div><div class="as-ex">' +
+    b.innerHTML = '<div class="as-hello"><h2>' + t('as.hello', 'Envantere sorun') + '</h2><p>' + t('as.intro', 'Kendi cümlenizle yazın. Sayılar ve listeler doğrudan envanterden gelir.') + '</p></div><div id="askSum"></div><div class="as-ex">' +
       Ask.EX().map(c => '<section><h6><i class="bi ' + c[0] + '"></i> ' + App.esc(c[1]) + '</h6>' + c[2].map(q => '<button type="button" data-ex="' + App.esc(q) + '">' + App.esc(q) + '</button>').join('') + '</section>').join('') + '</div>';
     if (!Ask.page) return;
     try { const a = Ask.sum = await Ask.run({ target: 'summary' }); const s = Ask.$('askSum'); if (s) s.innerHTML = Ask.cards(a.cards) + Ask.warn(a.warn.slice(0, 4)); } catch (e) { /* the examples are enough */ }
