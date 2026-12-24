@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+{% if assistant_on %}
+<div class="as-page card panel">
+  <div class="as-scroll" id="askBody"></div>
+  <form class="as-form" id="askForm">
+    <textarea id="askQ" class="form-control" rows="2" maxlength="500" data-i18n-ph="as.ph" placeholder="Sorunuzu yazın…"></textarea>
+    <button type="button" class="btn btn-outline-secondary d-none" id="askClear" data-i18n-title="as.clear" title="Temizle"><i class="bi bi-trash"></i></button>
+    <button class="btn btn-primary" id="askSend" data-i18n-title="as.btn" title="Sor"><i class="bi bi-arrow-up"></i></button>
+  </form>
+</div>
+{% else %}
+<div class="card panel as-off"><i class="bi bi-stars"></i><p data-i18n="as.offT">Asistan kapalı.</p>
+  {% if user.role == 'admin' %}<a class="btn btn-primary" href="/settings#tabAssistant" data-i18n="as.offGo">Asistanı kur</a>{% endif %}</div>
+{% endif %}
+{% endblock %}

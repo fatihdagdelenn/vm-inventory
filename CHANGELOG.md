@@ -30,6 +30,15 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 Phases after v1.9.0 (phase 173 →; internal v1.9.1 →).
 
+### 💬 Assistant page (phase 183)
+- **Assistant** in the left menu: the conversation as a full page. It is the
+  same conversation as in the side panel (Ctrl+K), which can be expanded.
+- Administration → Assistant shows **Open the assistant** right after it is
+  switched on (the button in the top bar only appeared after a page reload).
+- From the first real run (Qwen3 4B on 4 CPU cores: 10 of 12, about 3 s per
+  question): clearer wording for exploited vulnerabilities and for follow-up
+  questions; a grouping that an answer does not use is no longer a mistake.
+
 ### 🐳 Local model in its own compose file (phase 182)
 - `docker-compose.yml` is back to database + application only. The optional
   model service moved to **`docker-compose.llm.yml`**; one line in `.env`

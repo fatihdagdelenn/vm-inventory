@@ -44,6 +44,7 @@
       <li><a href="/platforms" class="{{ 'active' if active == '/platforms' }}"><i class="bi bi-plug"></i> <span data-i18n="nav.platforms">Platformlar</span></a></li>
       <li><a href="/reports" class="{{ 'active' if active == '/reports' }}"><i class="bi bi-file-earmark-spreadsheet"></i> <span data-i18n="nav.reports">Raporlar</span></a></li>
       <li><a href="/history" class="{{ 'active' if active == '/history' }}"><i class="bi bi-clock-history"></i> <span data-i18n="nav.history">Değişiklik Geçmişi</span></a></li>
+      {% if assistant_on %}<li><a href="/assistant" class="{{ 'active' if active == '/assistant' }}"><i class="bi bi-stars"></i> <span data-i18n="as.title">Asistan</span></a></li>{% endif %}
       <li><a href="/topology" class="{{ 'active' if active == '/topology' }}"><i class="bi bi-diagram-3-fill"></i> <span data-i18n="nav.topology">Topoloji</span></a></li>
       {% if user.role == 'admin' %}
       <li><a href="/settings" class="{{ 'active' if active == '/settings' }}"><i class="bi bi-gear"></i> <span data-i18n="nav.settings">Yönetim</span></a></li>
@@ -69,7 +70,7 @@
       </button>
       <h1 class="page-title" data-i18n="pg.{{ active[1:] or 'dashboard' }}">{{ title }}</h1>
       <div class="ms-auto d-flex align-items-center gap-2">
-        {% if assistant_on %}
+        {% if assistant_on and active != "/assistant" %}
         <button class="btn btn-sm btn-theme-toggle as-btn" id="btnAsk" type="button" data-i18n-title="as.btnT" title="Envantere sor (Ctrl+K)">
           <i class="bi bi-stars"></i> <span class="d-none d-md-inline" data-i18n="as.btn">Sor</span></button>
         {% endif %}
@@ -142,12 +143,13 @@
   </div>
 </div>
 
-{% if assistant_on %}
+{% if assistant_on and active != "/assistant" %}
 <!-- Assistant panel (static/js/assistant.js) -->
 <div class="offcanvas offcanvas-end as-panel" tabindex="-1" id="askPanel">
   <div class="offcanvas-header as-head">
     <h5 class="offcanvas-title me-auto"><i class="bi bi-stars"></i> <span data-i18n="as.title">Asistan</span></h5>
     <button type="button" class="btn btn-sm btn-link d-none" id="askClear" data-i18n="as.clear">Temizle</button>
+    <a class="btn btn-sm btn-link" href="/assistant" data-i18n-title="as.fullT" title="Tam sayfada aç"><i class="bi bi-arrows-angle-expand"></i></a>
     <button type="button" class="btn-close ms-2" data-bs-dismiss="offcanvas"></button>
   </div>
   <div class="offcanvas-body" id="askBody"></div>

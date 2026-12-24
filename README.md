@@ -529,7 +529,7 @@ How it works: authorization code flow with PKCE; `state` and `nonce` in a short-
 
 ## ✨ Assistant (optional)
 
-Ask the inventory in your own words: *"running windows machines above 16 GB"*, *"hosts using the most RAM"*, *"who deleted machines last week"*. The **Ask** button (Ctrl+K) appears on every page once **Administration → Assistant** is switched on.
+Ask the inventory in your own words: *"running windows machines above 16 GB"*, *"hosts using the most RAM"*, *"who deleted machines last week"*. The **Assistant** page and the **Ask** button (Ctrl+K) on every page appear once **Administration → Assistant** is switched on.
 
 The model does one thing: it turns the question into filters. The application runs the search, so counts and names are always the inventory's own. Only the question text (plus the filters of the previous two questions) is sent to the model. With an external API those questions leave your network; the settings page says so.
 

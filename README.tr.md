@@ -546,7 +546,7 @@ Nasıl çalışır: PKCE'li authorization code akışı; `state` ve `nonce` kıs
 
 ## ✨ Asistan (opsiyonel)
 
-Envanteri kendi cümlenizle sorun: *"16 GB üstü çalışan windows makineler"*, *"en çok RAM kullanan host'lar"*, *"geçen hafta kim makine sildi"*. **Yönetim → Asistan** açılınca her sayfada **Sor** düğmesi (Ctrl+K) görünür.
+Envanteri kendi cümlenizle sorun: *"16 GB üstü çalışan windows makineler"*, *"en çok RAM kullanan host'lar"*, *"geçen hafta kim makine sildi"*. **Yönetim → Asistan** açılınca sol menüde **Asistan** sayfası, her sayfada da **Sor** düğmesi (Ctrl+K) görünür.
 
 Model tek bir iş yapar: soruyu filtrelere çevirir. Aramayı uygulama çalıştırır, yani sayılar ve adlar her zaman envanterin kendisinindir. Modele yalnız soru metni (ve önceki iki sorunun filtreleri) gider. Dış bir API'de bu sorular ağınızdan çıkar; ayar sayfası bunu yazar.
 

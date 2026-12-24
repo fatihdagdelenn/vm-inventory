@@ -673,6 +673,8 @@ const I18N = {
     'dash.cycleOn': 'Page cycle on \u2014 every ', 'dash.cycleOff': 'Page cycle off',
     'dashtitle.oldSnapshots': 'Long-Lived Snapshots',
     // Assistant (phase 181)
+    'pg.assistant': 'Assistant', 'as.offT': 'The assistant is switched off.', 'as.offGo': 'Set up the assistant',
+    'as.fullT': 'Open as a full page', 'as.go': 'Open the assistant',
     'as.btnT': 'Ask the inventory (Ctrl+K)',
     'as.btn': 'Ask',
     'as.title': 'Assistant',

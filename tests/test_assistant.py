@@ -137,6 +137,7 @@ junk = ap.clean({"target": "DROP", "filters": [1, {"field": "x"}, {"field": "ram
                  "days": "1e99", "sort": None, "group_by": 5})
 assert junk == {"target": "none", "filters": F(("os", "is", "a,b")), "group_by": "", "sort": "", "desc": False, "days": 3650}, junk
 assert ap.clean({"filters": "x"})["filters"] == []
+assert ap.clean({"target": "datastores", "group_by": "datastore"})["group_by"] == "" and ap.clean({"target": "hosts", "group_by": "cluster"})["group_by"] == "cluster"
 
 shots = re.findall(r"^Q: (.+)\n(\{.+\})$", ap.SYSTEM, re.M)
 assert len(shots) == 8

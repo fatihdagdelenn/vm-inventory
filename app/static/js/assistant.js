@@ -16,10 +16,15 @@ const Ask = {
 
   init() {
     try { Ask.log = JSON.parse(sessionStorage.getItem('vmi-ask') || '[]'); } catch (e) { Ask.log = []; }
-    const el = document.getElementById('askPanel');
-    Ask._oc = new bootstrap.Offcanvas(el, { scroll: true, backdrop: false });
-    el.addEventListener('shown.bs.offcanvas', () => { document.getElementById('askQ').focus(); Ask.bottom(); });
-    document.getElementById('btnAsk').addEventListener('click', () => Ask._oc.toggle());
+    const el = document.getElementById('askPanel'), q = document.getElementById('askQ');
+    if (!q) return;
+    let open = () => q.focus();                 // the full page (/assistant) has no panel
+    if (el) {
+      Ask._oc = new bootstrap.Offcanvas(el, { scroll: true, backdrop: false });
+      el.addEventListener('shown.bs.offcanvas', () => { q.focus(); Ask.bottom(); });
+      open = () => Ask._oc.toggle();
+      document.getElementById('btnAsk').addEventListener('click', open);
+    }
     document.getElementById('askForm').addEventListener('submit', e => { e.preventDefault(); Ask.send(); });
     document.getElementById('askQ').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); Ask.send(); } e.stopPropagation(); });
     document.getElementById('askClear').addEventListener('click', () => { Ask.stop(); Ask.log = []; Ask.save(); Ask.render(); });
@@ -30,9 +35,10 @@ const Ask = {
       else if (e.target.closest('#askStop')) Ask.stop();
     });
     document.addEventListener('keydown', e => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); Ask._oc.toggle(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); open(); }
     });
     Ask.render();
+    if (!el) open();
   },
 
   save() { try { sessionStorage.setItem('vmi-ask', JSON.stringify(Ask.log.slice(-15))); } catch (e) { /* private mode */ } },

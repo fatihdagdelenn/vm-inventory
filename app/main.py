@@ -146,6 +146,7 @@ PAGES = {
     "/topology": ("topology.html", "Topoloji"),
     "/physical": ("physical.html", "Fiziksel Envanter"),
     "/vulns": ("vulns.html", "Zafiyetler"),
+    "/assistant": ("assistant.html", "Asistan"),
     "/settings": ("settings.html", "Yönetim"),
 }
 

@@ -58,13 +58,14 @@ env: production | test | development
 status: running | stopped | suspended; for hosts online | offline | maintenance
 agent: running | none (VMware Tools / QEMU agent)
 support: eol | soon | extended | supported (operating system support)
-vuln: yes | no (open vulnerability); kev: yes (actively exploited vulnerability)
+kev: yes = known / actively exploited vulnerability ("aktif istismar edilen", "exploited", KEV); vuln: yes | no = any open vulnerability. For exploited ones use kev, not vuln.
 cpu (cores), ram (GB), disk (GB), cpu_usage, ram_usage, disk_usage (percent), vm_count (hosts)
 change: created | deleted | migrated | stopped | started | resources; user: who did it
 group_by: cluster, host, platform, type, os, status, owner, env, datastore, vlan, support or "" - for "per / by / distribution / hangi ... kaç".
 sort: name, cpu, ram, disk, cpu_usage, ram_usage, disk_usage, uptime, vuln, vm_count or "". desc: true for most / largest / longest.
 days: time span in days for changes, age for snapshots, else 0. today=1, this week=7, this month=30.
 Drop Turkish suffixes from names: "DMZ'deki" -> DMZ. A how many question needs no group_by.
+When a question refers to the previous one ("bunların", "bunlardan", "those", "of them"), keep the previous target and filters and add the new filter.
 
 Examples:
 Q: 16 GB üstü çalışan windows makineler
@@ -135,6 +136,8 @@ def clean(plan: dict) -> dict:
         item = {"field": field, "op": op, "value": "" if op in ("empty", "filled") else val}
         if item not in out["filters"]:
             out["filters"].append(item)
+    if out["target"] not in ("vms", "hosts"):      # only these answers are grouped
+        out["group_by"] = ""
     return out
 
 

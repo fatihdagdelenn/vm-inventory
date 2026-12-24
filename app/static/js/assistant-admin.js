@@ -23,6 +23,7 @@ const AskAdmin = {
     g('asPre').value = p || (c.url ? 'custom' : 'docker');
     if (!c.url) AskAdmin.preset();
     AskAdmin.where();
+    g('asGo').classList.toggle('d-none', !c.enabled);
   },
   preset() {
     const p = AskAdmin.PRE[AskAdmin.el('asPre').value];
