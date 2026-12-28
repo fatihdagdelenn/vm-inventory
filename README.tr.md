@@ -93,7 +93,7 @@ Bu soruların hepsi tek arama kutusundan, saniyeden kısa sürede yanıtlanır. 
 | ⏱️ **Göç-farkında uptime** | Proxmox'un uptime sayacı canlı göçte sıfırlanır (bugzilla #499). Gerçek misafir uptime'ı mümkünse QEMU ajanından okunur, değilse göç boyunca boot zamanı taşınır — gerçek yeniden başlatmada sıfırlanır |
 | 🗂️ **Pool / klasör / etiket** | vCenter resource pool & klasör, Proxmox pool; platform etiketleri (vCenter REST tag / Proxmox tags) — hepsi aranır, filtrelenir ve gösterilir |
 | 🧰 **Kolon seçici** | VM listesinde görünür kolonları tek menüden seçme (tercih tarayıcıda hatırlanır) |
-| ✨ **Asistan** *(opsiyonel)* | Envanteri kendi cümlenizle, Türkçe ya da İngilizce sorun. Modeli siz getirirsiniz: yerel (llama.cpp, Ollama, vLLM…) ya da bir API. Model yalnız aramayı kurar; her sayı envanterden gelir, envanter verisi dışarı gitmez |
+| ✨ **Asistan** *(opsiyonel)* | Envanteri kendi cümlenizle, Türkçe ya da İngilizce sorun; *"web-01'e bağlan"* konsolu, iLO'yu ya da cluster'ı açar. Çoğu soru modelsiz yanıtlanır; kalanı için modeli siz getirirsiniz: yerel (llama.cpp, Ollama, vLLM…) ya da bir API. Her sayı envanterden gelir |
 | 🔔 **Bildirimler** | E-posta, Telegram, Matrix, Slack / Mattermost, Microsoft Teams, webhook: platform erişilemiyor, datastore doluyor, yedek yok, istismar edilen CVE, silinen VM, günlük özet… gruplanmış, hatırlatmalı, sessiz saatli, yeniden denemeli |
 | 👥 **Rol bazlı yetki** | Admin / Operatör / Görüntüleyici + opsiyonel LDAP/AD girişi + OpenID Connect destekleyen herhangi bir sağlayıcıyla (Keycloak, Microsoft Entra ID, ADFS, Authentik…) **tek oturum açma**, roller sağlayıcı gruplarından |
 | 🏷️ **Manuel zenginleştirme** | VM'lere not, sahip, ortam ve etiket atama; ayrıca platformdan gelen açıklama (vCenter annotation / Proxmox description) "Platform Notu" olarak gösterilir |
@@ -546,15 +546,54 @@ Nasıl çalışır: PKCE'li authorization code akışı; `state` ve `nonce` kıs
 
 ## ✨ Asistan (opsiyonel)
 
-Envanteri kendi cümlenizle sorun: *"16 GB üstü çalışan windows makineler"*, *"en çok RAM kullanan host'lar"*, *"geçen hafta kim makine sildi"*. **Yönetim → Asistan** açılınca sol menüde **Asistan** sayfası, her sayfada da **Sor** düğmesi (Ctrl+K) görünür.
+Envanteri kendi cümlenizle, Türkçe ya da İngilizce sorun. **Asistan** sayfası ve her sayfadaki **Sor** düğmesi (Ctrl+K), **Yönetim → Asistan** açılınca görünür.
 
 <img src="docs/screenshots/assistant.png" alt="Asistan" width="900">
 
-**Neleri yanıtlar:** sanal makineler, host'lar, cluster'lar, datastore'lar, ağlar, snapshot'lar, yedekler ve yedeği olmayan makineler, değişiklikler ve kimin yaptığı, zafiyetler, fiziksel cihazlar, platformlar ve senkronlar, boşta duran makineler, kapasite tahmini, genel özet, audit log (admin) ve uygulamada bir işin nasıl yapıldığı.
+| Konu | Örnek |
+|---|---|
+| Makineler | *16 GB üstü çalışan windows makineler*, *adında web geçen sunucular*, *sahibe göre toplam RAM* |
+| Tek bir şey | *web-01*, *10.0.0.5* ya da yalnız adresin sonu: *0.115 hangi clusterda* |
+| Nerede, kimin | *web-01 hangi platformda*, *kafka hangi hostta*, *10.0.0.5 kimin* |
+| Evet / hayır | *web-01 çalışıyor mu*, *web-01 proxmoxta mı* |
+| Host, cluster, depolama | *en çok RAM kullanan hostlar*, *esx-02 düşerse ne olur*, *depolama ne zaman dolar* |
+| Kim ne yaptı | *geçen hafta kim makine sildi*, *bu ay oluşturulan makineler* |
+| Risk | *kritik zafiyetler*, *yedeği alınmayan makineler*, *desteği bitmiş sistemler* |
+| Uygulamanın kendisi | *vCenter nasıl eklerim* |
 
-**Cevapla çalışmak:** anladığı koşullar etiket olarak görünür; birini kaldırınca cevap hemen değişir. Tabloyu sıralayın, bir çubuğa tıklayıp kayıtlarını açın, listeyi Excel olarak indirin ya da kendi sayfasında açın. Bir adın başını yazıp Tab ile tamamlayın. Sohbetler hesabınızda saklanır (son 40, yalnız soru ve koşullar) ve her zaman güncel veriyi gösterir. Asistan yalnız okur, hiçbir şeyi değiştirmez.
+Snapshot'lar, ağlar, fiziksel cihazlar, platformlar ve senkronlar, boşta duran makineler, genel özet ve audit log (admin) da aynı şekilde sorulur. Devam sorusu önceki cevabın üstüne kurulur: *bunlardan kapalı olanlar*.
 
-Soruyu önce uygulama okur ve çoğunu modele hiç sormadan, anında yanıtlar. Modele yalnız açıkta kalan sözcükler olduğunda sorulur ve model yalnız o sözcükler için filtre önerir. Aramayı uygulama çalıştırır, yani sayılar ve adlar her zaman envanterin kendisinindir; kullanılamayan sözcük cevapta yazılır. Modele sorulduğunda yalnız soru, içindeki hangi sözcüklerin ad olduğu ve önceki iki turun soruları ile filtreleri gider; sizin yazmadığınız adların yerine takma ad konur. Dış bir API'de bu sorular ağınızdan çıkar; ayar sayfası bunu yazar.
+### "… bağlan"
+
+*10.0.0.5 sunucusuna bağlan* ya da *web-01'e bağlan* yazın, doğru sayfa yeni sekmede açılır:
+
+| Söylediğiniz | Açılan |
+|---|---|
+| Sanal makine | **Konsolu**: vSphere web konsolu ya da Proxmox noVNC. Yanındaki düğme makinenin sayfasını açar |
+| Hypervisor host ya da fiziksel sunucu | Fiziksel Envanter'de adresi varsa **iLO / iDRAC**, yoksa kendi web arayüzü |
+| Cluster ya da platform | Yönetim arayüzü (**Cluster'lar** penceresinde girilen adres önceliklidir) |
+| *web-01'in clusterına*, *web-01'in hostuna* | Makinenin bulunduğu cluster ya da host |
+| *… konsolunu / ilosunu / arayüzünü aç* | Tam olarak o |
+
+- vSphere, Proxmox ve iLO kendi girişini ister; asistan parola iletmez. Proxmox konsolu için aynı tarayıcıda o Proxmox'a önceden giriş yapmış olun.
+- Birden fazla sonuç varsa ya da adı düzeltmek zorunda kaldıysa düğmeleri gösterir, kendiliğinden bir şey açmaz.
+- Tarayıcı yeni sekmeyi engellerse düğmeye basın ya da bu site için açılır pencerelere izin verin.
+- Sayfa açar; SSH ya da RDP oturumu açmaz.
+
+### Cevapla çalışmak
+
+- Anladığı koşullar etiket olarak görünür; birini kaldırınca cevap hemen değişir.
+- Tabloyu sıralayın, bir çubuğa tıklayıp kayıtlarını açın, listeyi Excel olarak indirin ya da kendi sayfasında açın.
+- Bir adın başını yazıp Tab ile tamamlayın.
+- Sohbetler hesabınızda saklanır (son 40, yalnız soru ve koşullar) ve her zaman güncel veriyi gösterir.
+- Kullanamadığı sözcüğü cevapta yazar. Envanterde olanı bilir, makinenin içinde hangi yazılımın çalıştığını bilmez: "exchange" bir adda, etikette, klasörde, sahipte ya da notta geçmelidir.
+- Asistan yalnız okur, hiçbir şeyi değiştirmez.
+
+### Model ne işe yarıyor
+
+Soruyu önce uygulama okur ve çoğunu modele hiç sormadan, anında yanıtlar. Modele yalnız açıkta kalan sözcükler olduğunda sorulur ve model yalnız o sözcükler için filtre önerir; arama ve bütün sayılar envanterden gelir. Cevabın yanında bir süre varsa (*3,2 sn*) modele sorulmuştur.
+
+Modele gidenler: yazdığınız soru, içindeki hangi sözcüklerin ad olduğu ve önceki iki turun soruları ile filtreleri; sizin yazmadığınız adların yerine takma ad konur. Listeler, adresler ve sonuçlar gitmez. Dış bir API'de sorular ağınızdan çıkar; ayar sayfası bunu yazar.
 
 **OpenAI uyumlu her sunucu olur.** Adresi (genelde `/v1` ile biter), gerekiyorsa anahtarı ve model adını girin.
 

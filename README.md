@@ -93,7 +93,7 @@ All of these are answered from one search box in well under a second. **No SSH a
 | 💽 **Per-disk view** | Every disk of a multi-disk VM is listed; a separate "Disks" sheet in exports |
 | ⏱️ **Migration-aware uptime** | Proxmox resets uptime on live migration (bugzilla #499); the real guest uptime is read from the agent when possible, otherwise boot time is carried across the migration |
 | 🗂️ **Pools / folders / tags** | vCenter resource pools & folders, Proxmox pools, platform tags (vCenter REST tags / Proxmox tags) — all searchable |
-| ✨ **Assistant** *(optional)* | Ask in your own words, in English or Turkish. Bring your own model: local (llama.cpp, Ollama, vLLM…) or an API. The model only builds the search; every number comes from the inventory and no inventory data is sent |
+| ✨ **Assistant** *(optional)* | Ask in your own words, in English or Turkish; *"connect to web-01"* opens the console, iLO or cluster. Most questions are answered without a model; for the rest bring your own: local (llama.cpp, Ollama, vLLM…) or an API. Every number comes from the inventory |
 | 🔔 **Notifications** | E-mail, Telegram, Matrix, Slack / Mattermost, Microsoft Teams, webhook: platform down, datastore full, missing backup, exploited CVE, deleted VM, daily summary… grouped, with reminders, quiet hours and retry |
 | 👥 **Role-based access** | Admin / Operator / Viewer + optional LDAP / AD login + **single sign-on** with any OpenID Connect provider (Keycloak, Microsoft Entra ID, ADFS, Authentik…), roles from provider groups |
 | 🔐 **Security** | Fernet-encrypted credentials, bcrypt, CSRF protection, sliding sessions, audit log |
@@ -529,15 +529,54 @@ How it works: authorization code flow with PKCE; `state` and `nonce` in a short-
 
 ## ✨ Assistant (optional)
 
-Ask the inventory in your own words: *"running windows machines above 16 GB"*, *"hosts using the most RAM"*, *"who deleted machines last week"*. The **Assistant** page and the **Ask** button (Ctrl+K) on every page appear once **Administration → Assistant** is switched on.
+Ask the inventory in your own words, in English or Turkish. The **Assistant** page and the **Ask** button (Ctrl+K) on every page appear once **Administration → Assistant** is switched on.
 
 <img src="docs/screenshots/assistant.png" alt="Assistant" width="900">
 
-**What it can answer:** VMs, hosts, clusters, datastores, networks, snapshots, backups and VMs without one, changes and who made them, vulnerabilities, physical devices, platforms and syncs, idle VMs, capacity forecast, a general summary, the audit log (admins), and how to do something in the application.
+| Ask about | For example |
+|---|---|
+| Machines | *running windows machines above 16 GB*, *names starting with web*, *total RAM per owner* |
+| One thing | *web-01*, *10.0.0.5*, or just the end of an address: *0.115 which cluster* |
+| Where, whose | *which platform is web-01 on*, *kafka which host*, *who owns 10.0.0.5* |
+| Yes or no | *is web-01 running*, *is web-01 on proxmox* |
+| Hosts, clusters, storage | *hosts using the most RAM*, *what if esx-02 fails*, *when does the storage run out* |
+| Who did what | *who deleted machines last week*, *machines created this month* |
+| Risk | *critical vulnerabilities*, *machines without a backup*, *unsupported operating systems* |
+| The application | *how do I add a vCenter* |
 
-**Working with an answer:** the conditions it understood are shown as chips; remove one and the answer changes at once. Sort the table, click a bar to open its records, download the list as Excel, open it on its page. Type part of a name and press Tab to complete it. Chats are kept in your account (last 40, question and conditions only) and always show current data. The assistant only reads; it changes nothing.
+Snapshots, networks, physical devices, platforms and syncs, idle VMs, a general summary and the audit log (admins) work the same way. A follow-up builds on the answer before it: *which of them are stopped*.
 
-The application reads the question itself and answers most of them at once, without the model. The model is asked only when words stay open, and it only proposes filters for those words. The application runs the search, so counts and names are always the inventory's own; a word that could not be used is named in the answer. When the model is asked, only the question, which words in it are names, and the questions and filters of the previous two turns are sent to the model; names you did not type yourself are replaced by stand-ins. With an external API those questions leave your network; the settings page says so.
+### "Connect to …"
+
+Write *connect to 10.0.0.5* or *web-01'e bağlan* and the right page opens in a new tab:
+
+| You name | Opens |
+|---|---|
+| A virtual machine | Its **console**: vSphere web console or Proxmox noVNC. The button next to it opens the VM's page |
+| A hypervisor host or physical server | Its **iLO / iDRAC** when the physical inventory has the address, else its own web UI |
+| A cluster or platform | Its management UI (an address set under **Clusters** wins) |
+| *the cluster of web-01*, *the host of web-01* | The cluster or host that machine is on |
+| *open the console / iLO / UI of …* | Exactly that |
+
+- vSphere, Proxmox and iLO ask for their own login; the assistant passes on no password. For a Proxmox console be signed in to that Proxmox in the same browser first.
+- With several matches, or a name it had to correct, it shows buttons and opens nothing by itself.
+- If the browser blocks the new tab, use the button or allow pop-ups for this site.
+- It opens pages, not SSH or RDP sessions.
+
+### Working with an answer
+
+- The conditions it understood are shown as chips; remove one and the answer changes at once.
+- Sort the table, click a bar to open its records, download the list as Excel, open it on its page.
+- Type part of a name and press Tab to complete it.
+- Chats are kept in your account (last 40, question and conditions only) and always show current data.
+- A word it could not use is named in the answer. It knows what the inventory holds, not which software runs inside a machine: a name, tag, folder, owner or note has to say "exchange".
+- The assistant only reads; it changes nothing.
+
+### What the model is for
+
+The application reads the question itself and answers most of them at once, without the model. The model is asked only when words stay open, and it only proposes filters for those words; the search and every number come from the inventory. A time next to an answer (*3.2 s*) means the model was asked.
+
+Sent to the model: the question as you typed it, which words in it are names, and the questions and filters of the previous two turns; names you did not type yourself are replaced by stand-ins. Lists, addresses and results are not sent. With an external API the questions leave your network; the settings page says so.
 
 **Any OpenAI-compatible server works.** Enter the address (usually ending in `/v1`), a key if it needs one, and the model name.
 

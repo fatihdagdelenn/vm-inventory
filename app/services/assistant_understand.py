@@ -225,6 +225,7 @@ def follow_up(plan, r, history):
         out.update(sort=plan["sort"], desc=plan["desc"])
     if plan["days"]:
         out["days"] = plan["days"]
+    out.pop("act", None)
     for k in ("limit", "calc"):
         out.pop(k, None)
         if plan.get(k):

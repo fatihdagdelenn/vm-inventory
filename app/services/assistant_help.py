@@ -6,6 +6,9 @@ picked by the words of the question. (words, page, Turkish, English)
 import re
 
 TOPICS = [
+    (r"nasıl.*bağlan|bağlan.*nasıl|konsol.*nasıl|how.*(connect|console)", "/vms", "Bir makineye bağlanmak",
+     ["Buraya “web-01'e bağlan” ya da “10.0.0.5 sunucusuna bağlan” yazın: makinenin konsolu yeni sekmede açılır.", "Host ve fiziksel sunucuda iLO / iDRAC, cluster'da yönetim arayüzü açılır.", "Proxmox konsolu için aynı tarayıcıda o Proxmox'a giriş yapılmış olmalı."],
+     "Connecting to a machine", ["Write “connect to web-01” or “connect to 10.0.0.5” here: the machine's console opens in a new tab.", "For a host or physical server iLO / iDRAC opens, for a cluster its management UI.", "For a Proxmox console be signed in to that Proxmox in the same browser."]),
     (r"vcenter.*(ekle|bağla|add|connect)|(ekle|bağla|add|connect).*vcenter", "/platforms", "vCenter eklemek",
      ["vCenter'da salt-okunur bir servis hesabı açın ve Global Permissions'ta Read-only rolü verin (Propagate to children işaretli).",
       "Platformlar → Platform Ekle: tip VMware vCenter, adres https:// ve port olmadan, port 443.", "Bağlantıyı Test Et → Kaydet, sonra Senkronize Et."],

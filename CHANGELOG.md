@@ -30,6 +30,19 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 Phases after v1.9.0 (phase 173 →; internal v1.9.1 →).
 
+### 🔌 "Connect to …" in the assistant (phase 190)
+- "10.0.0.5 sunucusuna bağlan", "connect to web-01" opens the right page in a new
+  tab: a VM's console (vSphere web console, Proxmox noVNC), the iLO / iDRAC of a
+  host or physical server, the management UI of a cluster or platform.
+- "web-01'in clusterına / hostuna bağlan", "buna bağlan", "esx-01 ilosunu aç".
+- A host without an iLO address of its own uses the one of the matching entry in
+  the physical inventory (same address or name); without any, its web UI.
+- Nothing opens by itself when several things match or a name was corrected;
+  buttons are shown. Saved chats show the buttons and open nothing.
+- No session or password is passed on: each system asks for its own login.
+- README: the assistant chapter is rewritten, with examples.
+- *Not tried on a real vCenter or Proxmox yet*: the addresses follow their own UIs.
+
 ### ⏱️ Part of an address, no pointless waiting (phase 189)
 - "26.212 hangi clusterda", "212 hangi clusterda", "ip'si 212 ile biten makineler":
   part of an IP address is enough; whole numbers are compared (26.21 is not 26.212).

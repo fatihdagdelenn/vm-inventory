@@ -92,10 +92,21 @@ const Ask = {
       mine.id = r0.id;
       const j = r0.result ? { state: 'done', result: r0.result } : await Ask.wait(mine.id, () => Ask.job !== mine, s => { const c = Ask.node(x) && Ask.node(x).querySelector('.as-sec'); if (c) c.textContent = Math.round(s) + ' ' + t('as.sec', 'sn'); });
       if (!j) return;
-      if (j.state === 'done') { x.a = j.result; x.plan = j.result.plan; x.sec = j.seconds; } else x.err = j.error;
+      if (j.state === 'done') { x.a = j.result; x.plan = j.result.plan; x.sec = j.seconds; Ask.launch(x); } else x.err = j.error;
     } catch (e) { x.err = e.message || t('as.fail', 'Cevap alınamadı'); }
     if (Ask.job !== mine) return;
     delete x.wait; Ask.job = null; Ask.busy(); Ask.redraw(x); Ask.store(); Ask.toTurn(x);
+  },
+  /** "bağlan": the page opens in a new tab, once, only right after the question. The browser may refuse; the button stays. */
+  launch(x) {
+    const u = x.a.open; delete x.a.open;
+    if (!u || !/^https?:\/\//i.test(u)) return;
+    const w = window.open('', '_blank');
+    if (w) { w.opener = null; w.location.replace(u); } else x.a.notes.push(t('as.blocked', 'Tarayıcı yeni sekmeyi engelledi: düğmeye basın ya da bu site için açılır pencerelere izin verin.'));
+  },
+  links(ls) {
+    return '<div class="as-links">' + ls.map(r => '<div><span class="as-lk"><b>' + (r.state ? '<i class="as-led s-' + App.esc(r.state) + '"></i>' : '') + App.esc(r.name) + '</b><small>' + App.esc(r.sub) + '</small></span><span class="as-lb">' +
+      r.items.filter(i => /^https?:\/\//i.test(i.u)).map((i, n) => '<a class="btn btn-sm ' + (n ? 'btn-outline-secondary' : 'btn-primary') + '" href="' + App.esc(i.u) + '" target="_blank" rel="noopener noreferrer" title="' + App.esc(i.u) + '">' + App.esc(i.l) + ' <i class="bi bi-box-arrow-up-right"></i></a>').join('') + '</span></div>').join('') + '</div>';
   },
   /** A new turn that needs no model (bar, suggestion, row). */
   async go(plan, label) {
@@ -183,7 +194,7 @@ const Ask = {
       '<p class="as-say">' + E(a.text) + '</p>' +
       ((a.facts || []).length ? '<div class="as-facts">' + a.facts.map(f => '<div><b>' + E(f[1]) + '</b><span>' + E(f[0]) + '</span></div>').join('') + '</div>' : '') +
       (a.steps ? '<ol class="as-steps' + (a.help ? ' plain' : '') + '">' + a.steps.map(s => '<li>' + E(s) + '</li>').join('') + '</ol>' : '') +
-      (a.cards ? Ask.cards(a.cards) : '') + (a.warn ? Ask.warn(a.warn) : '') + (a.series ? Ask.chart(a.series) : '') +
+      ((a.links || []).length ? Ask.links(a.links) : '') + (a.cards ? Ask.cards(a.cards) : '') + (a.warn ? Ask.warn(a.warn) : '') + (a.series ? Ask.chart(a.series) : '') +
       (a.profile ? '<dl class="as-prof">' + a.profile.map(i => '<div class="' + (i.hit ? 'hit' : '') + '"><dt>' + E(i.l) + '</dt><dd>' + Ask.val(i.v, i.t) + '</dd></div>').join('') + '</dl>' + (a.vm ? '<button type="button" class="btn btn-sm btn-outline-primary" data-vm="' + a.vm + '"><i class="bi bi-card-list"></i> ' + t('as.vmFull', 'VM detayı') + '</button>' : '') : '') +
       ((a.log || []).length ? '<div class="as-log"><h6>' + t('as.log', 'Son değişiklikler') + '</h6>' + a.log.map(l => '<div><span>' + E(l.text) + '</span><small>' + E([l.who, App.fmtDate(l.date)].filter(Boolean).join(' · ')) + '</small></div>').join('') + '</div>' : '') +
       (a.groups ? Ask.bars(a.groups) : '') + (a.table ? Ask.table(a) : '') +

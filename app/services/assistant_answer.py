@@ -555,6 +555,9 @@ def run(db, plan, lang="tr", question="", role="viewer", ents=()):
     def L(tr, en):
         return en if lang == "en" else tr
     plan = clean(plan)
+    if plan.get("act"):                                  # a saved "bağlan": the links again, nothing opens by itself
+        from .assistant_connect import run as links
+        return links(db, plan, L, role)
     target, notes = plan["target"], []
     limit = plan.get("limit") or ROWS
     for text, _k, real, typo in ents:

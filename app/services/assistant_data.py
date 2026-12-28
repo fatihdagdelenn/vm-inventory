@@ -12,6 +12,7 @@ from sqlalchemy import func
 
 from ..core.host_hw import effective_hw, supplements_by_host
 from ..core.timezone import to_iso
+from ..core.weblinks import address_url, host_ui_url
 from ..models import (AuditLog, Backup, CapacitySnapshot, ChangeHistory, Datastore, Host, Network, Platform, Snapshot,
                       Tag, VirtualMachine, VmUsageDaily, vm_tags)
 from .notify_events import Filter, _value
@@ -144,7 +145,7 @@ def hosts(c):
             "disk": h.disk_total_gb, "disk_usage": _pct(h.disk_used_gb, h.disk_total_gb), "vm_count": s[0], "running": s[1],
             "vcpu_ratio": round(s[2] / h.cpu_cores, 1) if h.cpu_cores else None, "uptime": _days(h.last_boot, c.now), "hardware": effective_hw(h, sup)["text"],
             "location": (sup.location if sup else "") or "", "serial": (sup.serial_no if sup else "") or "", "ilo_ip": (sup.ilo_ip if sup else "") or "",
-            "notes": (sup.notes if sup else "") or "", "_ram": h.ram_total_mb or 0, "_used": h.ram_used_mb or 0, "_vcpu": s[2], "_vram": s[3]})
+            "notes": (sup.notes if sup else "") or "", "_ui": host_ui_url(h, sup.web_url if sup else None), "_bmc": address_url(sup.ilo_ip if sup else None), "_ram": h.ram_total_mb or 0, "_used": h.ram_used_mb or 0, "_vcpu": s[2], "_vram": s[3]})
     return out
 
 
@@ -279,7 +280,7 @@ def physical(c):
     kinds = {"server": ("Sunucu", "Server"), "storage": ("Depolama", "Storage"), "san_switch": ("SAN switch", "SAN switch"), "backup": ("Yedekleme", "Backup")}
     return [{"name": d["name"] or "", "kind": c.L(*kinds.get(d["device_type"], (d["device_type"],) * 2)), "status": d.get("status") or "", "role": d.get("role") or "",
              "location": d.get("location") or "", "ip": d.get("mgmt_ip") or "", "ilo_ip": d.get("ilo_ip") or "", "brand": d.get("brand") or "", "model": d.get("model") or "",
-             "serial": d.get("serial_no") or "", "cpu_model": d.get("cpu") or "", "ram": d.get("ram_gb"), "os": d.get("os") or "", "notes": d.get("notes") or ""}
+             "serial": d.get("serial_no") or "", "cpu_model": d.get("cpu") or "", "ram": d.get("ram_gb"), "os": d.get("os") or "", "notes": d.get("notes") or "", "_ui": d.get("ui_url") or "", "_bmc": d.get("ilo_url") or ""}
             for d in list_devices(q="", device_type="", status="", location="", role="", include_hosts=1, db=c.db, user=None)["items"]]
 
 

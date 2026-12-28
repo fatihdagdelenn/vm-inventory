@@ -19,9 +19,17 @@ A VM link opens the VM itself, selected in the platform's tree:
   tab, VM tab, container tab, datacenter tab. Tab 7 = Hardware (VM), 20 =
   Resources (container): where CPU and memory are edited.
 
+A console link (phase 190) opens the VM's screen; both UIs ask for their own
+login when the browser has no session there:
+
+- Proxmox: ``/?console=kvm&novnc=1&vmid=105&vmname=x&node=pve1&resize=off``
+  (what pve-manager's own Console button opens, ``PVE.Utils.openVNCViewer``);
+- vCenter: ``/ui/webconsole.html?vmId=<moref>&vmName=x&serverGuid=<instanceUuid>``
+  (the page behind "Launch web console").
+
 Only http(s) URLs are produced (``weblinks.normalize_web_url`` rules).
 """
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, urlencode, urlsplit
 
 from .weblinks import _bracket_v6, address_url
 
@@ -91,6 +99,18 @@ def proxmox_vm_url(root: str, kind: str, vmid: str) -> str:
     return f"{root}#v1:0:={quote(f'{kind}/{vmid}', safe='')}:4:::::{tabs}:"
 
 
+def vcenter_console_url(root: str, instance_uuid: str, moref: str, name: str) -> str:
+    if not (root and instance_uuid and moref):
+        return ""
+    return root + "webconsole.html?" + urlencode({"vmId": moref, "vmName": name, "serverGuid": instance_uuid, "locale": "en-US"}, quote_via=quote)
+
+
+def proxmox_console_url(root: str, kind: str, vmid: str, node: str, name: str) -> str:
+    if not (root and vmid and node and kind in ("qemu", "lxc")):
+        return ""
+    return root + "?" + urlencode({"console": "kvm" if kind == "qemu" else "lxc", "novnc": 1, "vmid": vmid, "vmname": name, "node": node, "resize": "off"}, quote_via=quote)
+
+
 class ClusterLinker:
     """Resolves (platform_id, cluster name) -> UI URL for one request.
 
@@ -145,4 +165,15 @@ class ClusterLinker:
                                   (vm.external_id or "").strip())
         if p.type == "proxmox":
             return proxmox_vm_url(self._root(p, vm.cluster), vm.vm_kind or "", (vm.vmid or "").strip())
+        return ""
+
+    def console_url(self, vm, node: str) -> str:
+        """Screen of one VM; '' when it cannot be built."""
+        p = self.platforms.get(vm.platform_id)
+        if p is None:
+            return ""
+        if p.type == "vcenter":
+            return vcenter_console_url(self._root(p, vm.cluster), (p.instance_uuid or "").strip(), (vm.external_id or "").strip(), vm.name or "")
+        if p.type == "proxmox":
+            return proxmox_console_url(self._root(p, vm.cluster), vm.vm_kind or "", (vm.vmid or "").strip(), node or "", vm.name or "")
         return ""

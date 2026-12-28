@@ -719,6 +719,7 @@ const I18N = {
     'as.chipDel': 'Remove this condition',
     'as.more': 'Show more',
     'as.goPage': 'Go to the page',
+    'as.blocked': 'The browser blocked the new tab: use the button, or allow pop-ups for this site.',
     'as.open': 'Open page',
     'as.copyT': 'Copy the question and what was understood (to report a misunderstanding)',
     'as.got': 'Understood',

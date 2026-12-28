@@ -13,6 +13,7 @@ import uuid
 from ..database import SessionLocal
 from . import assistant_answer as answer
 from . import assistant_plan as ap
+from . import assistant_connect as connect
 from . import assistant_understand as und
 from .assistant_llm import LlmError, complete, config, extract_json
 
@@ -143,6 +144,9 @@ def ask(user_id: int, question: str, history, lang: str, role: str = "viewer"):
     """-> (answer, None) when the question is understood without the model, else (None, job id)."""
     db = SessionLocal()
     try:
+        done = connect.ask(db, question, history, _lang(lang), role)
+        if done:
+            return done, None
         u = und.first(db, question, history, _lang(lang), role)
         if u.sure or not u.ask_model:
             return _answer(db, u, question, lang, role), None
