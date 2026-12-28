@@ -24,8 +24,12 @@ login when the browser has no session there:
 
 - Proxmox: ``/?console=kvm&novnc=1&vmid=105&vmname=x&node=pve1&resize=off``
   (what pve-manager's own Console button opens, ``PVE.Utils.openVNCViewer``);
-- vCenter: ``/ui/webconsole.html?vmId=<moref>&vmName=x&serverGuid=<instanceUuid>``
-  (the page behind "Launch web console").
+- vCenter: ``/ui/webconsole.html?vmId=<moref>&vmName=x&numMksConnections=0&serverGuid=<instanceUuid>&locale=en-US``
+  (what "Launch web console" requests, as in the vCenter access logs quoted in
+  Broadcom KB 403659; the first try, without numMksConnections, was refused).
+
+A host is selected in the tree the same way as a VM: ``HostSystem:<moref>`` /
+``node/<name>``.
 
 Only http(s) URLs are produced (``weblinks.normalize_web_url`` rules).
 """
@@ -102,7 +106,7 @@ def proxmox_vm_url(root: str, kind: str, vmid: str) -> str:
 def vcenter_console_url(root: str, instance_uuid: str, moref: str, name: str) -> str:
     if not (root and instance_uuid and moref):
         return ""
-    return root + "webconsole.html?" + urlencode({"vmId": moref, "vmName": name, "serverGuid": instance_uuid, "locale": "en-US"}, quote_via=quote)
+    return root + "webconsole.html?" + urlencode({"vmId": moref, "vmName": name, "numMksConnections": 0, "serverGuid": instance_uuid, "locale": "en-US"}, quote_via=quote)
 
 
 def proxmox_console_url(root: str, kind: str, vmid: str, node: str, name: str) -> str:
@@ -176,4 +180,16 @@ class ClusterLinker:
             return vcenter_console_url(self._root(p, vm.cluster), (p.instance_uuid or "").strip(), (vm.external_id or "").strip(), vm.name or "")
         if p.type == "proxmox":
             return proxmox_console_url(self._root(p, vm.cluster), vm.vm_kind or "", (vm.vmid or "").strip(), node or "", vm.name or "")
+        return ""
+
+    def host_url(self, h) -> str:
+        """The host selected in the tree of vSphere / Proxmox."""
+        p = self.platforms.get(h.platform_id)
+        if p is None:
+            return ""
+        root, uuid, ref = self._root(p, h.cluster), (p.instance_uuid or "").strip(), (h.external_id or "").strip()
+        if p.type == "vcenter" and root and uuid and ref.startswith("host-"):
+            return root + "app/host;nav=h/" + quote(f"urn:vmomi:HostSystem:{ref}:{uuid}", safe=":") + "/summary"
+        if p.type == "proxmox" and root and h.name:
+            return f"{root}#v1:0:={quote(f'node/{h.name}', safe='')}:4::::::::"
         return ""

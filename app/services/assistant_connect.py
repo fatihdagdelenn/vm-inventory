@@ -3,9 +3,11 @@
 Finds the thing like any other question and answers with links to where one
 works on it:
 
-- VM: its console (then its page in vSphere / Proxmox);
+- VM: selected in vSphere / Proxmox, where its settings are; its console only
+  when the word "console" is said (phase 191, the user's choice);
 - hypervisor host or physical device: iLO / iDRAC / BMC when an address is
   recorded in the physical inventory, else its own web UI;
+- "ayarlarını aç": a VM or host selected in vSphere / Proxmox;
 - cluster, platform: the management UI.
 
 "web-05'in clusterına bağlan" goes to the place the machine is in. The
@@ -15,7 +17,7 @@ these systems. The model is never involved.
 import re
 
 from ..core.cluster_links import ClusterLinker, platform_ui_url
-from ..models import PhysicalDevice, Platform, VirtualMachine
+from ..models import Host, PhysicalDevice, Platform, VirtualMachine
 from ..core.weblinks import address_url
 from . import assistant_answer as answer
 from . import assistant_data as data
@@ -24,13 +26,13 @@ from . import assistant_understand as und
 from .assistant_read import fold
 
 MAX_ROWS = 12
-_WHAT = r"(?:konsol|console|ilo|idrac|bmc|ipmi|(?:web |yonetim )?(?:arayuz|panel|sayfa)|web ui|ui)"
+_WHAT = r"(?:konsol|console|ilo|idrac|bmc|ipmi|(?:web |yonetim )?(?:arayuz|panel|sayfa)|ayar(?!la)|ayarlar|settings?|web ui|ui)"
 _ASK = r"(?:\s*(?:mi(?:sin|siniz)|misin|miyim|musun))?"
 _TR = re.compile(r"(?:\bbaglan(?:ir|abilir|mak ist\w*|alim|sana|in|iniz|ayim|ti(?:si)?(?:ni|sini|sina|ya)? (?:ac|kur|git)\w*)?" + _ASK +
                  r"|\b" + _WHAT + r"[\w']*\s+(?:ac|git|goster|getir)(?:ar|er|ir|sana|sene|in|iniz)?" + _ASK + r"|\b[\w.\-']+[ae]\s+(?:git|gidelim|gitsene|gotur|yonlendir)|\bkonsol(?:u)?)\s*(?:lutfen)?\s*[.!?]*$")
 _EN = re.compile(r"^\s*(?:please\s+|can you\s+|could you\s+)?(?:connect(?:\s+me)?(?:\s+to)?|(?:open|launch|show)(?=.*\b" + _WHAT + r"\b)|go\s+to|take\s+me\s+to)\s+(?:the\s+)?")
 _FIRST = re.compile(r"^\s*baglan\s+(?=\S)")
-_NOISE = re.compile(r"\b(?:baglan\w*|ac|acar|git|gitsene|gidelim|gotur|yonlendir|lutfen|misin|musun|miyim|misiniz|ssh|rdp|ile|please|console|konsol[\w']*|ilo(?:'?[a-z]{0,6})?|idrac[\w']*|bmc[\w']*|ipmi[\w']*|(?:web\s+|yonetim\s+)?arayuz[\w']*|(?:yonetim\s+)?panel[\w']*|sayfa(?:'?[a-z]{0,6})?|web ui|ui|goster|getir)(?![\w\-])")
+_NOISE = re.compile(r"\b(?:baglan\w*|ac|acar|git|gitsene|gidelim|gotur|yonlendir|lutfen|misin|musun|miyim|misiniz|ssh|rdp|ile|please|console|konsol[\w']*|ilo(?:'?[a-z]{0,6})?|idrac[\w']*|bmc[\w']*|ipmi[\w']*|(?:web\s+|yonetim\s+)?arayuz[\w']*|(?:yonetim\s+)?panel[\w']*|ayar(?:i|ini|ina|lar|lari|larini|larina)?|settings?|sayfa(?:'?[a-z]{0,6})?|web ui|ui|goster|getir)(?![\w\-])")
 _PLACE = (("cluster", r"cluster[\w']*|kume(?:ye|sine)?"), ("platform", r"platform[\w']*|vcenter[\w']*|vsphere[\w']*|proxmox[\w']*|pve(?:'?[a-z]{0,3})?"), ("host", r"host[\w']*|hipervizor\w*|hypervisor|esxi?(?:'?[a-z]{0,6})?|node(?:'?[a-z]{0,4})?"))
 
 
@@ -41,7 +43,7 @@ def parse(question: str):
         return None
     if not (_TR.search(f) or _EN.search(f) or _FIRST.search(f)):
         return None
-    what = "console" if re.search(r"\bkonsol|\bconsole", f) else "bmc" if re.search(r"\b(?:ilo|idrac|bmc|ipmi)(?![\w\-]*\d)", f) else "ui" if re.search(r"\b(?:arayuz|panel|sayfa|web ui\b|ui\b)", f) else "auto"
+    what = "console" if re.search(r"\bkonsol|\bconsole", f) else "bmc" if re.search(r"\b(?:ilo|idrac|bmc|ipmi)(?![\w\-]*\d)", f) else "set" if re.search(r"\bayar(?:i|ini|ina|lar|lari|larini|larina)?\b|\bsettings?\b", f) else "ui" if re.search(r"\b(?:arayuz|panel|sayfa|web ui\b|ui\b)", f) else "auto"
     rest, masked = question, f
     for rx in (_EN, _NOISE, re.compile(r"^\s*(?:of|for|to)\s+|\b(?:of|for)\b(?=\s+\S+\s*$)")):
         for m in list(rx.finditer(masked)):
@@ -90,6 +92,8 @@ def ask(db, question, history, L, role="viewer"):
         return _say(L("Neye bağlanacağımı anlayamadım. Makine adını ya da IP'sini yazın: “web-01'e bağlan”.", "Connect to what? Give a name or an IP address: “connect to web-01”."))
     named = bool(plan["filters"]) and not (u and u.lost)
     if not named and u is not None:
+        if what == "set":                                                # "bildirim ayarlarını aç": about the application, not a machine
+            return None
         lost = ", ".join(f"“{w}”" for w in u.lost) if u.lost else ""
         return _say(L(f"Envanterde {lost} ile eşleşen bir şey bulamadım." if lost else "Neye bağlanacağımı anlayamadım. Makine adını ya da IP'sini yazın.", f"Nothing in the inventory matches {lost}." if lost else "Connect to what? Give a name or an IP address."))
     if place == "host" and plan["target"] == "vms" and not of:
@@ -159,14 +163,14 @@ def run(db, plan, L, role="viewer", fresh=False):
         for r in recs[:MAX_ROWS]:
             v = vms[r["id"]]
             page = L("Proxmox'ta aç", "Open in Proxmox") if r["type"] == "proxmox" else L("vSphere'de aç", "Open in vSphere")
-            items = [(L("Konsol", "Console"), linker.console_url(v, r["host"])), (page, linker.vm_url(v))]
-            items = items[::-1] if what == "ui" else items
+            items = [(page, linker.vm_url(v)), (L("Konsol", "Console"), linker.console_url(v, r["host"]))]
+            items = items[::-1] if what == "console" else items
             row = _row(r["name"], " · ".join(x for x in ((r["ip"] or "").split(",")[0], r["host"], r["cluster"]) if x), r["status"], items)
             if not row["items"]:
                 row = _row(r["name"], row["sub"], r["status"], [(L("Platform arayüzü", "Platform UI"), platform_ui_url(linker.platforms.get(v.platform_id)))])
-                notes.append(L("Konsol adresi için gereken bilgi henüz gelmemiş; platformu bir kez senkronlayın.", "What the console address needs has not been synced yet; sync the platform once."))
+                notes.append(L("Makinenin sayfası için gereken bilgi henüz gelmemiş; platformu bir kez senkronlayın.", "What the address of the machine needs has not been synced yet; sync the platform once."))
             rows.append(row)
-        if n == 1 and recs[0]["status"] != "running" and what != "ui":
+        if n == 1 and recs[0]["status"] != "running" and what == "console":
             notes.append(L("Makine kapalı; konsolda görüntü olmayabilir.", "The machine is not running; the console may be empty."))
     elif target in ("hosts", "physical"):
         extra = None
@@ -179,8 +183,11 @@ def run(db, plan, L, role="viewer", fresh=False):
                 bmc = address_url(d.ilo_ip) if d else ""
             ui = (L("Host arayüzü", "Host UI") if target == "hosts" else L("Web arayüzü", "Web UI"), r["_ui"])
             items = [("iLO / iDRAC", bmc), ui]
-            rows.append(_row(r["name"], " · ".join(x for x in (r["ip"], r.get("cluster") or r.get("location"), r.get("hardware") or " ".join(x for x in (r.get("brand"), r.get("model")) if x)) if x), r["status"], items[::-1] if what == "ui" else items))
-            if n == 1 and not bmc and what != "ui":
+            tree = ("", "")
+            if target == "hosts":
+                tree = (L("Proxmox'ta aç", "Open in Proxmox") if r["type"] == "proxmox" else L("vSphere'de aç", "Open in vSphere"), linker.host_url(db.get(Host, r["id"])))
+            rows.append(_row(r["name"], " · ".join(x for x in (r["ip"], r.get("cluster") or r.get("location"), r.get("hardware") or " ".join(x for x in (r.get("brand"), r.get("model")) if x)) if x), r["status"], ([tree] + items if what == "set" else (items[::-1] if what == "ui" else items) + [tree])))
+            if n == 1 and not bmc and what not in ("ui", "set"):
                 notes.append(L("iLO / iDRAC adresi kayıtlı değil. Fiziksel Envanter'de eklerseniz bir dahakine oraya bağlanırım.", "No iLO / iDRAC address is recorded. Add it in the physical inventory and the next “connect” goes there."))
     elif target == "clusters":
         rows = [_row(r["name"], r["platform"], "", [(L("Cluster arayüzü", "Cluster UI"), linker.url(pid.get(r["platform"]), r["name"]))]) for r in recs[:MAX_ROWS]]

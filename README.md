@@ -93,7 +93,7 @@ All of these are answered from one search box in well under a second. **No SSH a
 | 💽 **Per-disk view** | Every disk of a multi-disk VM is listed; a separate "Disks" sheet in exports |
 | ⏱️ **Migration-aware uptime** | Proxmox resets uptime on live migration (bugzilla #499); the real guest uptime is read from the agent when possible, otherwise boot time is carried across the migration |
 | 🗂️ **Pools / folders / tags** | vCenter resource pools & folders, Proxmox pools, platform tags (vCenter REST tags / Proxmox tags) — all searchable |
-| ✨ **Assistant** *(optional)* | Ask in your own words, in English or Turkish; *"connect to web-01"* opens the console, iLO or cluster. Most questions are answered without a model; for the rest bring your own: local (llama.cpp, Ollama, vLLM…) or an API. Every number comes from the inventory |
+| ✨ **Assistant** *(optional)* | Ask in your own words, in English or Turkish; *"connect to web-01"* opens it in vSphere / Proxmox, *"open the console / iLO of …"* works too. Most questions are answered without a model; for the rest bring your own: local (llama.cpp, Ollama, vLLM…) or an API. Every number comes from the inventory |
 | 🔔 **Notifications** | E-mail, Telegram, Matrix, Slack / Mattermost, Microsoft Teams, webhook: platform down, datastore full, missing backup, exploited CVE, deleted VM, daily summary… grouped, with reminders, quiet hours and retry |
 | 👥 **Role-based access** | Admin / Operator / Viewer + optional LDAP / AD login + **single sign-on** with any OpenID Connect provider (Keycloak, Microsoft Entra ID, ADFS, Authentik…), roles from provider groups |
 | 🔐 **Security** | Fernet-encrypted credentials, bcrypt, CSRF protection, sliding sessions, audit log |
@@ -552,11 +552,13 @@ Write *connect to 10.0.0.5* or *web-01'e bağlan* and the right page opens in a 
 
 | You name | Opens |
 |---|---|
-| A virtual machine | Its **console**: vSphere web console or Proxmox noVNC. The button next to it opens the VM's page |
+| A virtual machine | The machine **selected in vSphere or Proxmox** (on Proxmox with its hardware tab). The button next to it opens the console |
+| *open the console of web-01* | vSphere web console or Proxmox noVNC |
+| *open the settings of web-01 / esx-01* | The machine or host selected in vSphere or Proxmox |
 | A hypervisor host or physical server | Its **iLO / iDRAC** when the physical inventory has the address, else its own web UI |
 | A cluster or platform | Its management UI (an address set under **Clusters** wins) |
 | *the cluster of web-01*, *the host of web-01* | The cluster or host that machine is on |
-| *open the console / iLO / UI of …* | Exactly that |
+| *open the iLO / UI of …* | Exactly that |
 
 - vSphere, Proxmox and iLO ask for their own login; the assistant passes on no password. For a Proxmox console be signed in to that Proxmox in the same browser first.
 - With several matches, or a name it had to correct, it shows buttons and opens nothing by itself.

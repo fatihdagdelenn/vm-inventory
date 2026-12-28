@@ -137,7 +137,7 @@ def clean(plan: dict) -> dict:
            "sort": _enum(plan.get("sort"), SORTS), "desc": plan.get("desc") is True or str(plan.get("desc")).lower() == "true", "days": _int(plan.get("days"), 3650)}
     if plan.get("limit"):
         out["limit"] = max(1, _int(plan["limit"], MAX_LIMIT))
-    if re.fullmatch(r"open:(?:auto|console|bmc|ui):(?:|cluster|host|platform)", str(plan.get("act") or "")):
+    if re.fullmatch(r"open:(?:auto|console|bmc|ui|set):(?:|cluster|host|platform)", str(plan.get("act") or "")):
         out["act"] = plan["act"]                                        # "web-05'e bağlan" (assistant_connect)
     m = re.fullmatch(r"(sum|avg):(\w+)", str(plan.get("calc") or ""))
     if m and m.group(2) in NUMERIC:

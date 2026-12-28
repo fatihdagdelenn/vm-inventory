@@ -30,6 +30,14 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 Phases after v1.9.0 (phase 173 →; internal v1.9.1 →).
 
+### 🎯 "Connect" opens the VM selected in vSphere / Proxmox (phase 191)
+- "web-01'e bağlan" opens the machine selected in its platform's tree; the console
+  opens only when it is asked for ("web-01 konsolunu aç"). The other one is a button.
+- "web-01 ayarlarını aç" does the same; for a host it selects the host in vSphere
+  or Proxmox. Hosts have that button next to iLO, too.
+- vSphere web console: the address now carries `numMksConnections`, as vCenter's
+  own "Launch web console" does.
+
 ### 🔌 "Connect to …" in the assistant (phase 190)
 - "10.0.0.5 sunucusuna bağlan", "connect to web-01" opens the right page in a new
   tab: a VM's console (vSphere web console, Proxmox noVNC), the iLO / iDRAC of a

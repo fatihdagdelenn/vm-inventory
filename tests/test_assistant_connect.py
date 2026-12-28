@@ -1,7 +1,7 @@
 """
 Phase 190 suite: "10.0.0.5 sunucusuna bağlan".
 
-VM -> console, host / physical device -> iLO, cluster -> its UI. A page opens by
+VM -> selected in its platform (console when asked for), host / physical device -> iLO, cluster -> its UI. A page opens by
 itself only when exactly one thing was named without doubt.
 
 Run:  PYTHONPATH=. python3 tests/test_assistant_connect.py
@@ -24,7 +24,7 @@ pv = Platform(name="pve-1", type="proxmox", host="pve.example.lan", port=8006, u
 db.add_all([vc, pv])
 db.commit()
 H = lambda p, n, c, ip, **k: Host(platform_id=p.id, name=n, cluster=c, mgmt_ip=ip, status="online", **k)  # noqa: E731
-e1, e2, p1 = H(vc, "esx01.lan", "Merkez", "10.0.1.1", cluster_ref="domain-c8"), H(vc, "esx02.lan", "Merkez", "10.0.1.2", cluster_ref="domain-c8"), H(pv, "node1", "Lab", "10.0.2.1")
+e1, e2, p1 = H(vc, "esx01.lan", "Merkez", "10.0.1.1", cluster_ref="domain-c8", external_id="host-9"), H(vc, "esx02.lan", "Merkez", "10.0.1.2", cluster_ref="domain-c8"), H(pv, "node1", "Lab", "10.0.2.1")
 db.add_all([e1, e2, p1])
 db.commit()
 db.add_all([HostSupplement(host_id=e1.id, ilo_ip="10.0.9.1"), PhysicalDevice(device_type="server", name="esx02", mgmt_ip="10.0.1.2", ilo_ip="10.0.9.2"),
@@ -43,7 +43,7 @@ vm(pv, p1, "ct-01", "10.0.0.8", external_id="node1/106", vmid="106", vm_kind="lx
 vm(pv, p1, "yeni-01", "10.0.0.9", external_id="node1/107", vmid="107")
 db.commit()
 
-CONSOLE = "https://vc.example.lan/ui/webconsole.html?vmId=vm-11&vmName=web-01&serverGuid=uuid-1&locale=en-US"
+CONSOLE = "https://vc.example.lan/ui/webconsole.html?vmId=vm-11&vmName=web-01&numMksConnections=0&serverGuid=uuid-1&locale=en-US"
 MERKEZ = "https://vc.example.lan/ui/app/cluster;nav=h/urn:vmomi:ClusterComputeResource:domain-c8:uuid-1/summary"
 PAGE = "https://vc.example.lan/ui/app/vm;nav=h/urn:vmomi:VirtualMachine:vm-11:uuid-1/summary"
 
@@ -55,8 +55,9 @@ def ask(q, hist=(), lang="tr"):
 
 
 for q, url in (
-        ("10.0.0.5 sunucusuna bağlan", CONSOLE), ("10.0.0.5 makinesine bağlan", CONSOLE), ("10.0.0.5 hostuna bağlan", CONSOLE), ("10.0.0.5'e bağlan", CONSOLE), ("0.0.5 e bağlan", CONSOLE), ("web-01'e bağlanır mısın", CONSOLE),
-        ("WEB-01'E BAĞLAN", CONSOLE), ("web-01 konsolunu aç", CONSOLE), ("bağlan web-01", CONSOLE), ("connect to web-01", CONSOLE), ("open the console of web-01", CONSOLE), ("web-01'in arayüzünü aç", PAGE),
+        ("10.0.0.5 sunucusuna bağlan", PAGE), ("10.0.0.5 makinesine bağlan", PAGE), ("10.0.0.5 hostuna bağlan", PAGE), ("10.0.0.5'e bağlan", PAGE), ("0.0.5 e bağlan", PAGE), ("web-01'e bağlanır mısın", PAGE),
+        ("WEB-01'E BAĞLAN", PAGE), ("web-01 konsolunu aç", CONSOLE), ("bağlan web-01", PAGE), ("connect to web-01", PAGE), ("open the console of web-01", CONSOLE), ("web-01'in arayüzünü aç", PAGE), ("web-01 ayarlarını aç", PAGE), ("web-01'in ayarlarını göster", PAGE), ("open the settings of web-01", PAGE), ("web-01 konsoluna bağlan", CONSOLE), ("0.0.5 konsol", CONSOLE),
+        ("esx01 ayarlarını aç", "https://vc.example.lan/ui/app/host;nav=h/urn:vmomi:HostSystem:host-9:uuid-1/summary"), ("node1 ayarlarını aç", "https://lab.example.lan:8006/#v1:0:=node%2Fnode1:4::::::::"),
         ("10.0.1.1 hostuna bağlan", "https://10.0.9.1"), ("esx01'e bağlan", "https://10.0.9.1"), ("esx01 ilosuna bağlan", "https://10.0.9.1"), ("esx01 arayüzüne git", "https://10.0.1.1/ui/"),
         ("esx02'ye bağlan", "https://10.0.9.2"),                                                      # iLO from its own physical entry
         ("10.0.3.3 sunucusuna bağlan", "https://10.0.9.3"), ("depo-srv'ye bağlan", "https://10.0.9.3"), ("san-a'ya bağlan", "https://10.0.3.4"), ("node1'e bağlan", "https://10.0.2.1:8006/"),
@@ -66,13 +67,14 @@ for q, url in (
     a = ask(q)
     assert a.get("open") == url and a["links"][0]["items"][0]["u"] == url, (q, a.get("open"), a["text"], a["links"], a["notes"], a["plan"])
     assert not any("Dikkate" in n for n in a["notes"]), (q, a["notes"])
-a = ask("10.0.0.7'ye bağlan")
+assert ask("10.0.0.7'ye bağlan")["open"] == "https://lab.example.lan:8006/#v1:0:=qemu%2F105:4:::::7::"
+a = ask("10.0.0.7 konsolunu aç")
 assert a["open"] == "https://lab.example.lan:8006/?console=kvm&novnc=1&vmid=105&vmname=db%201%26x&node=node1&resize=off" and "kapalı" in a["notes"][0], a     # the address users can reach
-assert "console=lxc" in ask("ct-01'e bağlan")["open"]
+assert "console=lxc" in ask("ct-01 konsolunu aç")["open"]
 print("[1] targets ok")
 
 hist = [{"q": "x", "plan": ap.clean({"target": "vms", "filters": [{"field": "name", "op": "is", "value": "=web-01"}]})}]
-assert ask("buna bağlan", hist)["open"] == CONSOLE and ask("bağlan", hist)["open"] == CONSOLE and ask("clustera bağlan", hist)["open"] == MERKEZ
+assert ask("buna bağlan", hist)["open"] == PAGE and ask("bağlan", hist)["open"] == PAGE and ask("konsolunu aç", hist)["open"] == CONSOLE and ask("ayarlarını aç", hist)["open"] == PAGE and ask("clustera bağlan", hist)["open"] == MERKEZ
 # not sure: a choice or a button, never a page by itself
 a = ask("web'e bağlan")
 assert a["total"] == 2 and not a["open"] and [r["name"] for r in a["links"]] == ["web-01", "web-02"], a
@@ -93,14 +95,15 @@ assert "senkron" in a["notes"][0]
 for q in ("10.9.9.9 sunucusuna bağlan", "exchange sunucusuna bağlan", "internete bağlan", "bağlan"):
     a = ask(q)
     assert not a["links"] and not a.get("open"), (q, a)
-for q in ("konsola kim bağlandı", "web-01'e nasıl bağlanırım", "web-01'i aç", "web-01'i kapat", "kapalı makineleri göster", "gitlab makineleri", "who connected to the console"):
+for q in ("konsola kim bağlandı", "web-01'e nasıl bağlanırım", "web-01'i aç", "web-01'i kapat", "kapalı makineleri göster", "gitlab makineleri", "ayarla", "who connected to the console"):
     assert con.parse(q) is None, q
+assert con.ask(db, "bildirim ayarlarını aç", [], lambda tr, en: tr) is None
 print("[2] doubt ok")
 
 # a saved chat shows the links again and opens nothing; the plan is checked
 p = ask("web-01'e bağlan")["plan"]
 b = aa.run(db, p, "tr", "web-01'e bağlan", "viewer")
-assert b["links"][0]["items"][0]["u"] == CONSOLE and not b["open"]
+assert [i["u"] for i in b["links"][0]["items"]] == [PAGE, CONSOLE] and not b["open"]
 assert "act" not in ap.clean({"target": "vms", "act": "open:javascript:x"}) and "act" not in ask("bunlardan kapalı olanlar", [{"q": "x", "plan": p}])["plan"]
 db.query(PhysicalDevice).filter(PhysicalDevice.name == "san-a").update({"mgmt_ip": "javascript:alert(1)"})
 db.commit()

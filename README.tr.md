@@ -93,7 +93,7 @@ Bu soruların hepsi tek arama kutusundan, saniyeden kısa sürede yanıtlanır. 
 | ⏱️ **Göç-farkında uptime** | Proxmox'un uptime sayacı canlı göçte sıfırlanır (bugzilla #499). Gerçek misafir uptime'ı mümkünse QEMU ajanından okunur, değilse göç boyunca boot zamanı taşınır — gerçek yeniden başlatmada sıfırlanır |
 | 🗂️ **Pool / klasör / etiket** | vCenter resource pool & klasör, Proxmox pool; platform etiketleri (vCenter REST tag / Proxmox tags) — hepsi aranır, filtrelenir ve gösterilir |
 | 🧰 **Kolon seçici** | VM listesinde görünür kolonları tek menüden seçme (tercih tarayıcıda hatırlanır) |
-| ✨ **Asistan** *(opsiyonel)* | Envanteri kendi cümlenizle, Türkçe ya da İngilizce sorun; *"web-01'e bağlan"* konsolu, iLO'yu ya da cluster'ı açar. Çoğu soru modelsiz yanıtlanır; kalanı için modeli siz getirirsiniz: yerel (llama.cpp, Ollama, vLLM…) ya da bir API. Her sayı envanterden gelir |
+| ✨ **Asistan** *(opsiyonel)* | Envanteri kendi cümlenizle, Türkçe ya da İngilizce sorun; *"web-01'e bağlan"* onu vSphere / Proxmox'ta açar, *"… konsolunu / ilosunu aç"* da olur. Çoğu soru modelsiz yanıtlanır; kalanı için modeli siz getirirsiniz: yerel (llama.cpp, Ollama, vLLM…) ya da bir API. Her sayı envanterden gelir |
 | 🔔 **Bildirimler** | E-posta, Telegram, Matrix, Slack / Mattermost, Microsoft Teams, webhook: platform erişilemiyor, datastore doluyor, yedek yok, istismar edilen CVE, silinen VM, günlük özet… gruplanmış, hatırlatmalı, sessiz saatli, yeniden denemeli |
 | 👥 **Rol bazlı yetki** | Admin / Operatör / Görüntüleyici + opsiyonel LDAP/AD girişi + OpenID Connect destekleyen herhangi bir sağlayıcıyla (Keycloak, Microsoft Entra ID, ADFS, Authentik…) **tek oturum açma**, roller sağlayıcı gruplarından |
 | 🏷️ **Manuel zenginleştirme** | VM'lere not, sahip, ortam ve etiket atama; ayrıca platformdan gelen açıklama (vCenter annotation / Proxmox description) "Platform Notu" olarak gösterilir |
@@ -569,11 +569,13 @@ Snapshot'lar, ağlar, fiziksel cihazlar, platformlar ve senkronlar, boşta duran
 
 | Söylediğiniz | Açılan |
 |---|---|
-| Sanal makine | **Konsolu**: vSphere web konsolu ya da Proxmox noVNC. Yanındaki düğme makinenin sayfasını açar |
+| Sanal makine | Makine **vSphere ya da Proxmox'ta seçili** açılır (Proxmox'ta donanım sekmesiyle). Yanındaki düğme konsolu açar |
+| *web-01 konsolunu aç* | vSphere web konsolu ya da Proxmox noVNC |
+| *web-01 / esx-01 ayarlarını aç* | Makine ya da host, vSphere veya Proxmox'ta seçili |
 | Hypervisor host ya da fiziksel sunucu | Fiziksel Envanter'de adresi varsa **iLO / iDRAC**, yoksa kendi web arayüzü |
 | Cluster ya da platform | Yönetim arayüzü (**Cluster'lar** penceresinde girilen adres önceliklidir) |
 | *web-01'in clusterına*, *web-01'in hostuna* | Makinenin bulunduğu cluster ya da host |
-| *… konsolunu / ilosunu / arayüzünü aç* | Tam olarak o |
+| *… ilosunu / arayüzünü aç* | Tam olarak o |
 
 - vSphere, Proxmox ve iLO kendi girişini ister; asistan parola iletmez. Proxmox konsolu için aynı tarayıcıda o Proxmox'a önceden giriş yapmış olun.
 - Birden fazla sonuç varsa ya da adı düzeltmek zorunda kaldıysa düğmeleri gösterir, kendiliğinden bir şey açmaz.
